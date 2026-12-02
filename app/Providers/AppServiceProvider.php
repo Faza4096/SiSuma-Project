@@ -3,10 +3,10 @@
 namespace App\Providers;
 
 use App\Models\PengaturanInstansi;
+use App\Support\ViteDevServer;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
@@ -37,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
 
             return (new MailMessage)
                 ->subject('Atur Ulang Kata Sandi SiSuma')
-                ->greeting('Halo ' . $notifiable->name . ',')
+                ->greeting('Halo '.$notifiable->name.',')
                 ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun dinas Anda.')
                 ->action('Atur Kata Sandi Baru', $url)
                 ->line("Tautan ini berlaku {$berlaku} menit dan hanya dapat dipakai satu kali.")
@@ -80,49 +80,12 @@ class AppServiceProvider extends ServiceProvider
      */
     private function abaikanHotFileMati(): void
     {
-        $berkas = public_path('hot');
-
-        if ($this->app->runningUnitTests() || ! is_file($berkas)) {
-            return;
-        }
-
-        $isi = trim((string) file_get_contents($berkas));
-        $bagian = parse_url($isi);
-
-        if (! isset($bagian['host'])) {
-            return;
-        }
-
-        $port = $bagian['port'] ?? (($bagian['scheme'] ?? 'http') === 'https' ? 443 : 80);
-
-        // Sengaja TTL pendek dan disimpan di store file: cukup menahan percobaan
-        // koneksi beruntun tanpa menahan halaman pada dev server yang sudah mati.
-        $hidup = Cache::store('file')->remember(
-            'vite-hot:' . md5($isi),
-            5,
-            fn () => $this->portMendengarkan($bagian['host'], $port),
-        );
-
-        if ($hidup) {
+        // Tanpa public/hot pun Vite memakai aset build, jadi cukup hidup() yang
+        // diperiksa; berkas kosong menjaga pembacaan tetap tanpa origin dev.
+        if ($this->app->runningUnitTests() || ViteDevServer::hidup()) {
             return;
         }
 
         Vite::useHotFile(storage_path('framework/vite.hot-kosong'));
-    }
-
-    /** Vite biasanya mendengarkan di IPv4, sedangkan localhost bisa diarahkan ke IPv6. */
-    private function portMendengarkan(string $host, int $port): bool
-    {
-        foreach ($host === 'localhost' ? ['127.0.0.1', '::1'] : [$host] as $alamat) {
-            $soket = @fsockopen($alamat, $port, $kode, $pesan, 0.2);
-
-            if ($soket !== false) {
-                fclose($soket);
-
-                return true;
-            }
-        }
-
-        return false;
     }
 }

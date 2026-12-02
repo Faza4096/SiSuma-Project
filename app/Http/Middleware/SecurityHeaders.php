@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ViteDevServer;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,21 +36,31 @@ class SecurityHeaders
     {
         $skrip = "'self' 'unsafe-eval'";
         $gaya = "'self' 'unsafe-inline'";
+        $gambar = "'self' data:";
+        $font = "'self' data:";
         $koneksi = "'self'";
 
-        // Vite dev server memuat aset dan HMR dari origin terpisah.
-        if ($vite = self::originVite()) {
-            $skrip .= ' ' . $vite;
-            $gaya .= ' ' . $vite;
-            $koneksi .= ' ' . $vite . ' ' . preg_replace('/^http/', 'ws', $vite);
+        // Vite dev server memuat aset, font, dan HMR dari origin terpisah yang
+        // mengikuti vite.config.js lewat public/hot, bukan nilai tetap. public/hot
+        // yang tertinggal setelah Vite mati tidak boleh melonggarkan CSP, karena
+        // aset saat itu dilayani dari hasil build.
+        if (ViteDevServer::hidup()) {
+            $vite = ViteDevServer::origins();
+            $aset = self::daftar($vite);
+
+            $skrip .= $aset;
+            $gaya .= $aset;
+            $gambar .= $aset;
+            $font .= $aset;
+            $koneksi .= $aset.self::daftar(array_map(ViteDevServer::websocket(...), $vite));
         }
 
         return implode('; ', [
             "default-src 'self'",
             "script-src {$skrip}",
             "style-src {$gaya}",
-            "img-src 'self' data:",
-            "font-src 'self' data:",
+            "img-src {$gambar}",
+            "font-src {$font}",
             "connect-src {$koneksi}",
             "object-src 'none'",
             "base-uri 'self'",
@@ -58,29 +69,9 @@ class SecurityHeaders
         ]);
     }
 
-    /** Origin Vite dari public/hot, atau null bila aset memakai hasil build. */
-    private static function originVite(): ?string
+    /** @param list<string> $sumber */
+    private static function daftar(array $sumber): string
     {
-        $berkas = public_path('hot');
-
-        if (! is_file($berkas)) {
-            return null;
-        }
-
-        $isi = @file_get_contents($berkas);
-
-        if ($isi === false) {
-            return null;
-        }
-
-        $bagian = parse_url(trim($isi));
-
-        if (! isset($bagian['host'])) {
-            return null;
-        }
-
-        $port = isset($bagian['port']) ? ':' . $bagian['port'] : '';
-
-        return ($bagian['scheme'] ?? 'http') . '://' . $bagian['host'] . $port;
+        return $sumber === [] ? '' : ' '.implode(' ', $sumber);
     }
 }
