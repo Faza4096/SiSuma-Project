@@ -6,6 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $kode }} — SiSuma</title>
+    <link rel="icon" type="image/png" href="{{ asset('img/favicon-lambang.png') }}">
     @vite('resources/css/app.css')
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-700">
