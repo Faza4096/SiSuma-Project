@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\HapusPermanenRequest;
 use App\Models\Disposisi;
 use App\Models\Instansi;
 use App\Models\Klasifikasi;
 use App\Models\Lampiran;
 use App\Models\LogAktivitas;
-use App\Http\Requests\HapusPermanenRequest;
 use App\Models\SuratMasuk;
 use App\Models\UnitKerja;
 use App\Services\HapusSuratService;
@@ -39,7 +39,7 @@ class SuratMasukController extends Controller
         $this->authorize('create', SuratMasuk::class);
 
         return view('surat-masuk.create', [
-            's' => new SuratMasuk(),
+            's' => new SuratMasuk,
             'klasifikasi' => Klasifikasi::orderBy('kode')->get(),
             'instansi' => Instansi::orderBy('nama')->get(),
         ]);
@@ -50,28 +50,43 @@ class SuratMasukController extends Controller
         $this->authorize('create', SuratMasuk::class);
         $data = $this->validated($request);
 
-        $surat = DB::transaction(function () use ($data, $request) {
-            $surat = SuratMasuk::create([
-                'no_agenda' => NomorService::agenda($request->user()->unit_id ?? UnitKerja::firstOrFail()->id),
-                'no_surat' => $data['no_surat'],
-                'tgl_surat' => $data['tgl_surat'],
-                'tgl_diterima' => $data['tgl_diterima'],
-                'instansi_id' => $this->instansiId($data),
-                'klasifikasi_id' => $data['klasifikasi_id'] ?? null,
-                'perihal' => $data['perihal'],
-                'sifat' => $data['sifat'],
-                'status' => 'diterima',
-                'dicatat_oleh' => $request->user()->id,
-            ]);
-
-            $this->simpanScan($surat, $request);
-            LogAktivitas::catat('surat_masuk.baru', $surat->no_agenda);
-
-            return $surat;
-        });
+        $surat = $this->simpanSurat($data, $request);
 
         return redirect()->route('register.form', $surat)
             ->with('ok', "Surat tersimpan dengan nomor agenda {$surat->no_agenda}. Lengkapi register surat masuk.");
+    }
+
+    /**
+     * Nomor agenda dihitung per unit, jadi dua unit dapat memilih nomor yang
+     * sama saat menyimpan hampir bersamaan. Unique index yang menangkapnya;
+     * penyimpanan diulang dengan nomor berikutnya tanpa mengubah nomor terbit.
+     */
+    private function simpanSurat(array $data, Request $request): SuratMasuk
+    {
+        return NomorService::denganNomorUnik(
+            fn () => DB::transaction(fn () => $this->buatSurat($data, $request))
+        );
+    }
+
+    private function buatSurat(array $data, Request $request): SuratMasuk
+    {
+        $surat = SuratMasuk::create([
+            'no_agenda' => NomorService::agenda($request->user()->unit_id ?? UnitKerja::firstOrFail()->id),
+            'no_surat' => $data['no_surat'],
+            'tgl_surat' => $data['tgl_surat'],
+            'tgl_diterima' => $data['tgl_diterima'],
+            'instansi_id' => $this->instansiId($data),
+            'klasifikasi_id' => $data['klasifikasi_id'] ?? null,
+            'perihal' => $data['perihal'],
+            'sifat' => $data['sifat'],
+            'status' => 'diterima',
+            'dicatat_oleh' => $request->user()->id,
+        ]);
+
+        $this->simpanScan($surat, $request);
+        LogAktivitas::catat('surat_masuk.baru', $surat->no_agenda);
+
+        return $surat;
     }
 
     public function show(SuratMasuk $suratMasuk)

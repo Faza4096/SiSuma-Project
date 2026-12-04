@@ -1,32 +1,66 @@
 <?php
+
 namespace App\Services;
+
 use App\Models\Penomoran;
+use App\Models\SuratMasuk;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
-class NomorService {
+class NomorService
+{
     private const ROMAWI = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
     /** Ambil nomor urut berikutnya secara atomik (aman dari nomor ganda). */
-    public static function urutBerikutnya(int $unitId, string $jenis, ?int $tahun = null): int {
+    public static function urutBerikutnya(int $unitId, string $jenis, ?int $tahun = null): int
+    {
         $tahun ??= (int) now()->year;
+
         return DB::transaction(function () use ($unitId, $jenis, $tahun) {
             $baris = Penomoran::where(['unit_id' => $unitId, 'jenis' => $jenis, 'tahun' => $tahun])
                 ->lockForUpdate()->first()
                 ?? Penomoran::create(['unit_id' => $unitId, 'jenis' => $jenis, 'tahun' => $tahun, 'terakhir' => 0]);
             $baris->increment('terakhir');
+
             return (int) $baris->fresh()->terakhir;
         });
     }
 
     /** Contoh: AGD/0001/XI/2026 */
-    public static function agenda(int $unitId): string {
-        $n = self::urutBerikutnya($unitId, 'agenda');
-        return sprintf('AGD/%04d/%s/%d', $n, self::ROMAWI[now()->month], now()->year);
+    public static function agenda(int $unitId): string
+    {
+        return self::berkodeUnik($unitId, 'agenda', 'AGD',
+            fn (string $nomor) => SuratMasuk::withTrashed()->where('no_agenda', $nomor)->exists());
     }
 
-    /** Contoh: 400.7/868-TU */
-    public static function suratKeluar(int $unitId, string $kodeKlasifikasi, string $kodeUnit): string {
-        $n = self::urutBerikutnya($unitId, 'keluar');
-        return sprintf('%s/%d-%s', $kodeKlasifikasi, $n, $kodeUnit);
+    /**
+     * Jalankan penyimpanan bernomor. Bila unique index menolak nomor yang keburu
+     * dipakai unit lain, operasi diulang dan nomor berikutnya dihitung ulang.
+     */
+    public static function denganNomorUnik(callable $operasi, int $batas = 3): mixed
+    {
+        for ($percobaan = 1; ; $percobaan++) {
+            try {
+                return $operasi();
+            } catch (UniqueConstraintViolationException $e) {
+                if ($percobaan >= $batas) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Penghitung urut disimpan per unit, tetapi kolom nomornya unik lintas unit.
+     * Lewati nomor yang sudah dipakai unit lain agar tidak melanggar unique index.
+     */
+    private static function berkodeUnik(int $unitId, string $jenis, string $kode, callable $terpakai): string
+    {
+        do {
+            $n = self::urutBerikutnya($unitId, $jenis);
+            $nomor = sprintf('%s/%04d/%s/%d', $kode, $n, self::ROMAWI[now()->month], now()->year);
+        } while ($terpakai($nomor));
+
+        return $nomor;
     }
 }
