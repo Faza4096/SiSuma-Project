@@ -11,12 +11,14 @@ use App\Models\UnitKerja;
 use App\Models\User;
 use App\Notifications\DisposisiBaru;
 use App\Notifications\StatusTindakLanjut;
+use App\Services\ExcelService;
 use App\Services\KartuDisposisiService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class DisposisiController extends Controller
@@ -32,6 +34,71 @@ class DisposisiController extends Controller
             'menunggu' => $this->belumDiregister($request->user()),
             'instansi' => PengaturanInstansi::current(),
         ]);
+    }
+
+    /** Ekspor Excel (.xlsx) buku register dengan tabel bergaya sesuai filter aktif. */
+    public function ekspor(Request $request)
+    {
+        $items = $this->query($request)->get();
+
+        $meta = ['Jumlah data: '.$items->count().' register'];
+
+        if ($cari = trim((string) $request->query('cari'))) {
+            $meta[] = 'Kata kunci: '.$cari;
+        }
+
+        if ($id = $request->query('unit')) {
+            if ($nama = UnitKerja::whereKey($id)->value('nama')) {
+                $meta[] = 'Unit tujuan: '.$nama;
+            }
+        }
+
+        if ($status = $request->query('status')) {
+            $meta[] = 'Tindak lanjut: '.(DisposisiTujuan::STATUS[$status] ?? Str::headline((string) $status));
+        }
+
+        $kolom = [
+            ['label' => 'No', 'lebar' => 6, 'rata' => 'tengah'],
+            ['label' => 'No. Agenda', 'lebar' => 20],
+            ['label' => 'No. Surat', 'lebar' => 20],
+            ['label' => 'Tanggal Surat', 'lebar' => 14, 'rata' => 'tengah'],
+            ['label' => 'Tanggal Diterima', 'lebar' => 15, 'rata' => 'tengah'],
+            ['label' => 'Pengirim', 'lebar' => 32],
+            ['label' => 'Perihal', 'lebar' => 45],
+            ['label' => 'Indeks', 'lebar' => 12, 'rata' => 'tengah'],
+            ['label' => 'Instruksi / Informasi', 'lebar' => 50],
+            ['label' => 'Tanggal Register', 'lebar' => 18, 'rata' => 'tengah'],
+            ['label' => 'Batas Penyelesaian', 'lebar' => 17, 'rata' => 'tengah'],
+            ['label' => 'Diteruskan Kepada', 'lebar' => 28],
+            ['label' => 'Status Register', 'lebar' => 16, 'rata' => 'tengah'],
+            ['label' => 'Diregister Oleh', 'lebar' => 24],
+        ];
+
+        $baris = $items->values()->map(fn (Disposisi $d, int $i) => [
+            $i + 1,
+            $d->suratMasuk?->no_agenda ?? ('REG-'.$d->id),
+            $d->suratMasuk?->no_surat ?? '-',
+            $d->suratMasuk?->tgl_surat?->format('d/m/Y') ?? '-',
+            $d->suratMasuk?->tgl_diterima?->format('d/m/Y') ?? '-',
+            $d->suratMasuk?->instansi?->nama ?? '-',
+            $d->suratMasuk?->perihal ?? '-',
+            $d->indeks ?: '-',
+            $d->instruksi ?: '-',
+            $d->tgl_disposisi?->format('d/m/Y H:i') ?? '-',
+            $d->tgl_penyelesaian?->format('d/m/Y') ?? '-',
+            $d->tujuan->map(fn (DisposisiTujuan $t) => $t->unit?->nama ?? '-')->implode(', ') ?: 'Belum diteruskan',
+            $this->statusRegister($d),
+            $d->pembuat?->name ?? '-',
+        ])->all();
+
+        return ExcelService::unduh(
+            'register-surat-masuk-'.now()->format('Ymd-His').'.xlsx',
+            'BUKU REGISTER SURAT MASUK',
+            $meta,
+            $kolom,
+            $baris,
+            'Register Surat Masuk',
+        );
     }
 
     /**
@@ -318,6 +385,26 @@ class DisposisiController extends Controller
     private function muatRelasi(Disposisi $disposisi): void
     {
         $disposisi->load('suratMasuk.instansi', 'tujuan.unit', 'pembuat');
+    }
+
+    /** Ringkasan tindak lanjut satu register untuk laporan ekspor. */
+    private function statusRegister(Disposisi $disposisi): string
+    {
+        $status = $disposisi->tujuan->pluck('status_tindak_lanjut');
+
+        if ($status->isEmpty()) {
+            return 'Belum diteruskan';
+        }
+
+        if ($status->every(fn ($s) => $s === 'selesai')) {
+            return 'Selesai';
+        }
+
+        if ($status->contains(fn ($s) => in_array($s, ['diproses', 'selesai'], true))) {
+            return 'Diproses';
+        }
+
+        return 'Belum';
     }
 
     /** Semua selesai → selesai; ada diproses/selesai → diproses; semua belum → didisposisi. */

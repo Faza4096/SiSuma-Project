@@ -4,6 +4,9 @@
 @section('subjudul', 'Buku register surat masuk dan status tindak lanjut tiap unit kerja.')
 
 @section('aksi')
+    <a href="{{ route('register.ekspor', request()->query()) }}" class="gov-btn-outline">
+        <x-icon name="download" class="h-4 w-4" /> Ekspor Excel
+    </a>
     <a href="{{ route('laporan.tindak-lanjut') }}" class="gov-btn-outline">
         <x-icon name="chart" class="h-4 w-4" /> Laporan Tindak Lanjut
     </a>

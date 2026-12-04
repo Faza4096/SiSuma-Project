@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Instansi;
 use App\Models\Klasifikasi;
 use App\Models\SuratMasuk;
+use App\Services\ExcelService;
 use App\Services\PdfService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Str;
 
 class ArsipController extends Controller
 {
@@ -22,31 +23,67 @@ class ArsipController extends Controller
         ]);
     }
 
-    /** Ekspor CSV (UTF-8, pemisah titik koma) sesuai filter aktif. */
-    public function ekspor(Request $request): StreamedResponse
+    /** Ekspor Excel (.xlsx) dengan tabel bergaya sesuai filter aktif. */
+    public function ekspor(Request $request)
     {
         $data = $this->susun($request)->get();
-        $nama = 'arsip-surat-masuk-' . now()->format('Ymd-His') . '.csv';
 
-        return response()->streamDownload(function () use ($data) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
+        $meta = ['Jumlah data: '.$data->count().' arsip'];
 
-            $tulis = fn (array $baris) => fputcsv($out, array_map($this->selCsv(...), $baris), ';');
+        if ($cari = trim((string) $request->query('cari'))) {
+            $meta[] = 'Kata kunci: '.$cari;
+        }
 
-            $tulis(['No. Agenda', 'No. Surat', 'Tanggal Surat', 'Tanggal Diterima', 'Pengirim', 'Klasifikasi', 'Perihal', 'Sifat', 'Lokasi Arsip', 'Diarsipkan Pada', 'Petugas Arsip']);
-            foreach ($data as $s) {
-                $tulis([
-                    $s->no_agenda, $s->no_surat,
-                    $s->tgl_surat?->format('d/m/Y'), $s->tgl_diterima?->format('d/m/Y'),
-                    $s->instansi?->nama, $s->klasifikasi?->kode, $s->perihal,
-                    SuratMasuk::STATUS[$s->status] ?? $s->status,
-                    $s->lokasi_arsip, $s->diarsipkan_pada?->format('d/m/Y H:i'), $s->pengarsip?->name,
-                ]);
+        if ($id = $request->query('instansi_id')) {
+            if ($nama = Instansi::whereKey($id)->value('nama')) {
+                $meta[] = 'Pengirim: '.$nama;
             }
+        }
 
-            fclose($out);
-        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        if ($id = $request->query('klasifikasi_id')) {
+            if ($kode = Klasifikasi::whereKey($id)->value('kode')) {
+                $meta[] = 'Klasifikasi: '.$kode;
+            }
+        }
+
+        $kolom = [
+            ['label' => 'No', 'lebar' => 6, 'rata' => 'tengah'],
+            ['label' => 'No. Agenda', 'lebar' => 20],
+            ['label' => 'No. Surat', 'lebar' => 20],
+            ['label' => 'Tanggal Surat', 'lebar' => 14, 'rata' => 'tengah'],
+            ['label' => 'Tanggal Diterima', 'lebar' => 15, 'rata' => 'tengah'],
+            ['label' => 'Pengirim', 'lebar' => 32],
+            ['label' => 'Klasifikasi', 'lebar' => 12, 'rata' => 'tengah'],
+            ['label' => 'Perihal', 'lebar' => 55],
+            ['label' => 'Sifat', 'lebar' => 12, 'rata' => 'tengah'],
+            ['label' => 'Lokasi Arsip', 'lebar' => 24],
+            ['label' => 'Diarsipkan Pada', 'lebar' => 18, 'rata' => 'tengah'],
+            ['label' => 'Petugas Arsip', 'lebar' => 24],
+        ];
+
+        $baris = $data->values()->map(fn (SuratMasuk $s, int $i) => [
+            $i + 1,
+            $s->no_agenda,
+            $s->no_surat,
+            $s->tgl_surat?->format('d/m/Y') ?? '-',
+            $s->tgl_diterima?->format('d/m/Y') ?? '-',
+            $s->instansi?->nama ?? '-',
+            $s->klasifikasi?->kode ?? '-',
+            $s->perihal,
+            Str::headline((string) $s->sifat),
+            $s->lokasi_arsip ?: '-',
+            $s->diarsipkan_pada?->format('d/m/Y H:i') ?? '-',
+            $s->pengarsip?->name ?? '-',
+        ])->all();
+
+        return ExcelService::unduh(
+            'arsip-surat-masuk-'.now()->format('Ymd-His').'.xlsx',
+            'LAPORAN ARSIP SURAT MASUK',
+            $meta,
+            $kolom,
+            $baris,
+            'Arsip Surat Masuk',
+        );
     }
 
     /** Ekspor PDF (dompdf bila tersedia, selain itu halaman siap cetak). */
@@ -65,7 +102,7 @@ class ArsipController extends Controller
         ])->render();
 
         if (PdfService::tersedia()) {
-            return PdfService::unduh($html, 'arsip-surat-masuk-' . now()->format('Ymd-His') . '.pdf');
+            return PdfService::unduh($html, 'arsip-surat-masuk-'.now()->format('Ymd-His').'.pdf');
         }
 
         return response($html)->header('Content-Type', 'text/html; charset=UTF-8');
@@ -91,18 +128,5 @@ class ArsipController extends Controller
             ->when($request->query('klasifikasi_id'), fn ($q, $v) => $q->where('klasifikasi_id', $v));
 
         return $query;
-    }
-
-    /**
-     * Cegah CSV/formula injection: sel yang diawali pemicu formula Excel/Calc
-     * diberi awalan kutip tunggal agar dibaca sebagai teks biasa.
-     */
-    private function selCsv(mixed $nilai): string
-    {
-        $teks = (string) ($nilai ?? '');
-
-        return $teks !== '' && str_contains("=+-@\t\r", $teks[0])
-            ? "'" . $teks
-            : $teks;
     }
 }

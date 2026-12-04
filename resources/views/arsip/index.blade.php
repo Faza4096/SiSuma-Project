@@ -5,7 +5,7 @@
 
 @section('aksi')
     <a href="{{ route('arsip.ekspor', request()->query()) }}" class="gov-btn-outline">
-        <x-icon name="download" class="h-4 w-4" /> Ekspor CSV
+        <x-icon name="download" class="h-4 w-4" /> Ekspor Excel
     </a>
     <a href="{{ route('arsip.pdf', request()->query()) }}" target="_blank" class="gov-btn">
         <x-icon name="print" class="h-4 w-4" /> Ekspor PDF

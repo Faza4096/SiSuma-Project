@@ -50,6 +50,7 @@ Route::middleware('auth')->group(function () {
     | Register & tindak lanjut surat masuk
     */
     Route::get('register', [DisposisiController::class, 'index'])->name('register.index');
+    Route::get('register/ekspor', [DisposisiController::class, 'ekspor'])->name('register.ekspor');
     Route::get('register/kalibrasi', [DisposisiController::class, 'kalibrasi'])->name('register.kalibrasi');
     Route::get('register/cetak/pdf', [DisposisiController::class, 'cetak'])->name('register.cetak');
     Route::get('register/{disposisi}/kartu', [DisposisiController::class, 'kartu'])
