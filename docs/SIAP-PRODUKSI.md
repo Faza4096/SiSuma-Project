@@ -51,9 +51,13 @@ folder proyek. Nilai rahasia (kunci aplikasi, sandi basis data, sandi SMTP) hany
 - [ ] Kredensial MySQL produksi terisi (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`,
       `DB_PASSWORD`). Pengguna basis data hanya diberi hak yang dibutuhkan.
 - [ ] `php artisan migrate --force` dijalankan (tanpa konfirmasi interaktif).
-- [ ] Berkas unggahan (lampiran, surat final, bukti, kartu disposisi) berada di `storage/app`
+- [ ] Berkas unggahan (lampiran, bukti tindak lanjut, kartu register) berada di `storage/app`
       yang **tidak** terekspos web server; unduhan hanya lewat rute ber-otorisasi.
-- [ ] Cadangan rutin untuk basis data dan `storage/app`; uji pemulihan sekali.
+- [ ] Cadangan rutin berjalan terjadwal: `php artisan sisuma:cadangkan` setiap pukul 01.00
+      lewat `schedule:run`, menyimpan 7 arsip terbaru di `storage/backups`
+      (lihat `docs/CADANGAN-RESTORE.md`).
+- [ ] Salinan cadangan disimpan juga di luar server, dan prosedur pemulihan sudah diuji sekali
+      di server uji.
 - [ ] `QUEUE_CONNECTION=database` dan worker antrean berjalan (lihat bagian 7.1). Notifikasi
       surel dikirim lewat antrean, jadi tanpa worker surel menumpuk di tabel `jobs` dan tidak
       pernah terkirim.
@@ -103,8 +107,8 @@ sandi bawaan yang diketahui orang lain.
 
 - [ ] Masuk lewat `/login` dengan akun tersebut (tidak diminta ganti sandi karena sandinya sudah
       dipilih sendiri).
-- [ ] Dari menu **Pengguna**, buat akun staf. Sandi sementara akun staf wajib diganti saat login
-      pertama (middleware `WajibGantiSandi`).
+- [ ] Dari menu **Pengguna**, buat akun Super TU. Sandi sementara akun baru wajib diganti saat
+      login pertama (middleware `WajibGantiSandi`).
 - [ ] Hapus atau nonaktifkan akun percobaan sebelum serah terima.
 
 ## 6. Halaman login bersih dari kredensial
@@ -205,10 +209,12 @@ sehingga tanpa worker yang berjalan tidak ada surel yang terkirim meski aplikasi
 - [ ] Log aplikasi terpantau (`storage/logs/laravel.log`) dengan rotasi, dan `LOG_LEVEL`
       disetel `warning` atau `error` di produksi.
 - [ ] Uji asap setelah deploy:
-  - login administrator dan staf;
-  - catat satu surat masuk, ACC & disposisi, unduh PDF kartu;
-  - buat surat keluar, ajukan, ACC, unggah berkas final, kirim, arsipkan;
-  - ekspor laporan CSV dan PDF;
+  - login administrator dan Super TU;
+  - catat satu surat masuk, isi register dan teruskan ke unit, unduh PDF kartu;
+  - ubah tindak lanjut sampai selesai, catat lokasi arsip, lalu buka menu Diarsipkan;
+  - hapus satu surat percobaan, pulihkan dari Arsip Terhapus, lalu hapus permanen;
+  - nonaktifkan satu akun percobaan dan pastikan akun itu tidak bisa masuk;
+  - ekspor Excel (laporan, arsip, register) dan PDF;
   - minta tautan reset sandi dan pastikan email diterima.
 - [ ] `php artisan test` lulus sebelum artefak dirilis (dijalankan di CI/staging, bukan di server
       produksi dengan data asli).

@@ -169,4 +169,4 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('user')->name('profile.foto');
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';
