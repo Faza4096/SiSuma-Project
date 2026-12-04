@@ -9,6 +9,14 @@
             'selesai' => ['Selesai', 'tone-done'],
             'diarsipkan' => ['Diarsipkan', 'tone-muted'],
             'belum' => ['Belum', 'tone-muted'],
+            'draf' => ['Draf', 'tone-wait'],
+            'ditetapkan' => ['Ditetapkan', 'tone-done'],
+            'dimusnahkan' => ['Dimusnahkan', 'tone-alert'],
+        ],
+        'retensi' => [
+            'aktif' => ['Aktif', 'tone-info'],
+            'inaktif' => ['Inaktif', 'tone-wait'],
+            'permanen' => ['Permanen', 'tone-done'],
         ],
         'sifat' => [
             'biasa' => ['Biasa', 'tone-muted'],

@@ -10,13 +10,17 @@ class SuratMasuk extends Model
 {
     use SoftDeletes;
 
-    /** Status alur: diterima → didisposisi → diproses → selesai → diarsipkan. */
+    /**
+     * Status alur: diterima → didisposisi → diproses → selesai → diarsipkan →
+     * dimusnahkan (arsip fisik dimusnahkan lewat berita acara).
+     */
     public const STATUS = [
         'diterima' => 'Diterima',
         'didisposisi' => 'Diregister',
         'diproses' => 'Diproses',
         'selesai' => 'Selesai',
         'diarsipkan' => 'Diarsipkan',
+        'dimusnahkan' => 'Dimusnahkan',
     ];
 
     protected $table = 'surat_masuk';
@@ -25,12 +29,15 @@ class SuratMasuk extends Model
         'no_agenda', 'no_surat', 'tgl_surat', 'tgl_diterima', 'instansi_id',
         'klasifikasi_id', 'perihal', 'sifat', 'status', 'dicatat_oleh',
         'lokasi_arsip', 'diarsipkan_pada', 'diarsipkan_oleh',
+        'retensi_kategori', 'retensi_tahun', 'retensi_sampai',
     ];
 
     protected $casts = [
         'tgl_surat' => 'date',
         'tgl_diterima' => 'date',
         'diarsipkan_pada' => 'datetime',
+        'retensi_tahun' => 'integer',
+        'retensi_sampai' => 'date',
     ];
 
     public function instansi()
@@ -61,6 +68,12 @@ class SuratMasuk extends Model
     public function lampiran()
     {
         return $this->morphMany(Lampiran::class, 'surat');
+    }
+
+    /** Arsip ini sudah masuk usul musnah (tidak ditawarkan lagi). */
+    public function usulMusnahItem()
+    {
+        return $this->hasOne(UsulMusnahItem::class);
     }
 
     public function isRahasia(): bool
@@ -105,14 +118,44 @@ class SuratMasuk extends Model
         return $this->disposisi()->withTrashed()->exists();
     }
 
-    /** Surat yang sudah diregister atau diarsipkan tidak boleh dihapus. */
+    /** Surat yang sudah diregister, diarsipkan, atau dimusnahkan tidak boleh dihapus. */
     public function bisaDihapus(): bool
     {
-        return ! $this->sudahDidisposisi() && $this->status !== 'diarsipkan';
+        return ! $this->sudahDidisposisi()
+            && ! in_array($this->status, ['diarsipkan', 'dimusnahkan'], true);
     }
 
     public function bisaDiarsipkan(): bool
     {
         return $this->status === 'selesai';
+    }
+
+    /** Arsip yang masa retensinya habis dan boleh diusulkan musnah. */
+    public function siapMusnah(): bool
+    {
+        return $this->status === 'diarsipkan'
+            && $this->retensi_sampai !== null
+            && $this->retensi_sampai->lte(today());
+    }
+
+    /** Scope terpisah dari siapMusnah() agar tidak bentrok dengan metode instance. */
+    public function scopeRetensiBerakhir(Builder $query): Builder
+    {
+        return $query->where('status', 'diarsipkan')
+            ->whereNotNull('retensi_sampai')
+            ->whereDate('retensi_sampai', '<=', today());
+    }
+
+    public function retensiLabel(): string
+    {
+        if (! $this->retensi_kategori) {
+            return 'Belum ditetapkan';
+        }
+
+        $label = Klasifikasi::RETENSI[$this->retensi_kategori] ?? ucfirst($this->retensi_kategori);
+
+        return in_array($this->retensi_kategori, ['aktif', 'inaktif'], true)
+            ? $label.' · '.(int) $this->retensi_tahun.' tahun'
+            : $label;
     }
 }

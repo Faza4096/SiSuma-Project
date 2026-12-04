@@ -22,9 +22,11 @@ class SuratMasukPolicy
         return $user->bolehKelolaSurat();
     }
 
+    /** Arsip yang sudah diarsipkan atau dimusnahkan tidak dapat diubah lagi. */
     public function update(User $user, SuratMasuk $surat): bool
     {
-        return $user->bolehKelolaSurat() && $surat->status !== 'diarsipkan';
+        return $user->bolehKelolaSurat()
+            && ! in_array($surat->status, ['diarsipkan', 'dimusnahkan'], true);
     }
 
     public function delete(User $user, SuratMasuk $surat): bool

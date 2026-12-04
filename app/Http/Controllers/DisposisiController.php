@@ -439,6 +439,11 @@ class DisposisiController extends Controller
     /** Semua selesai → selesai; ada diproses/selesai → diproses; semua belum → didisposisi. */
     private function hitungStatusSurat(SuratMasuk $surat): string
     {
+        // Diarsipkan dan dimusnahkan adalah akhir alur: perubahan tindak lanjut
+        // tidak boleh mengembalikan status surat ke tahap sebelumnya.
+        if (in_array($surat->status, ['diarsipkan', 'dimusnahkan'], true)) {
+            return $surat->status;
+        }
 
         $disposisiIds = $surat->disposisi()->pluck('id');
 

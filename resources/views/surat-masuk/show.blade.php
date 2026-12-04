@@ -22,7 +22,8 @@
         $langkah = ['diterima', 'didisposisi', 'diproses', 'selesai', 'diarsipkan'];
         $labelLangkah = ['diterima' => 'Diterima', 'didisposisi' => 'Diregister', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'diarsipkan' => 'Diarsipkan'];
         $posisi = array_search($s->status, $langkah, true);
-        $posisi = $posisi === false ? 0 : $posisi;
+        // Arsip yang sudah dimusnahkan melewati seluruh tahap.
+        $posisi = $s->status === 'dimusnahkan' ? count($langkah) - 1 : ($posisi === false ? 0 : $posisi);
     @endphp
 
     <div class="gov-card mb-4 overflow-hidden">
@@ -162,6 +163,45 @@
             @if ($s->status === 'diarsipkan')
                 <p class="mt-2 text-sm text-slate-600">Disimpan di: <span class="font-semibold">{{ $s->lokasi_arsip }}</span></p>
                 <p class="mt-1 text-xs text-slate-400">{{ $s->diarsipkan_pada?->translatedFormat('d F Y H:i') }}</p>
+                <div class="mt-3 border-t border-slate-100 pt-3 text-xs">
+                    <p class="text-slate-600">
+                        Retensi: <span class="font-semibold">{{ $s->retensiLabel() }}</span>
+                        @if ($s->retensi_sampai)
+                            · berakhir {{ $s->retensi_sampai->translatedFormat('d F Y') }}
+                        @endif
+                    </p>
+                    @if ($s->siapMusnah())
+                        <p class="mt-1 font-semibold text-red-700">Masa retensi habis — arsip siap diusulkan musnah.</p>
+                    @endif
+                </div>
+            @elseif ($s->status === 'dimusnahkan')
+                <p class="mt-2 text-sm text-slate-600">
+                    Arsip fisik sudah dimusnahkan sesuai berita acara pemusnahan arsip.
+                </p>
+                <p class="mt-1 text-xs text-slate-400">
+                    Retensi: {{ $s->retensiLabel() }}
+                    @if ($s->diarsipkan_pada)
+                        · pernah diarsipkan {{ $s->diarsipkan_pada->translatedFormat('d F Y') }}
+                    @endif
+                </p>
+                @php $usulMusnah = $s->usulMusnahItem?->usulMusnah; @endphp
+                @if ($usulMusnah?->dimusnahkan_pada)
+                    <p class="mt-1 text-sm text-slate-600">
+                        Dimusnahkan
+                        <span class="font-semibold">{{ $usulMusnah->dimusnahkan_pada->translatedFormat('d F Y') }}</span>
+                        oleh <span class="font-semibold">{{ $usulMusnah->pemusnah?->name ?? '-' }}</span>.
+                    </p>
+                @endif
+                @if ($usulMusnah?->berita_acara_nomor)
+                    <p class="mt-2 text-sm text-slate-600">
+                        Berita acara:
+                        <span class="font-mono font-semibold">{{ $usulMusnah->berita_acara_nomor }}</span>
+                    </p>
+                    <a href="{{ route('retensi.berita-acara', $usulMusnah) }}" target="_blank"
+                       class="gov-btn-outline mt-3 !px-3 !py-1.5 text-xs">
+                        <x-icon name="print" class="h-4 w-4" /> Lihat Berita Acara
+                    </a>
+                @endif
             @elseif (auth()->user()->can('arsipkan', $s))
                 <p class="mt-1 text-xs text-slate-500">Tindak lanjut selesai. Catat lokasi penyimpanan berkas fisik.</p>
                 <form method="POST" action="{{ route('surat-masuk.arsipkan', $s) }}" class="mt-3 flex flex-wrap gap-2">

@@ -66,6 +66,7 @@
                         <th class="gov-th w-[176px]">Pengirim</th>
                         <th class="gov-th w-[196px]">Diarsipkan</th>
                         <th class="gov-th w-[180px]">Lokasi Arsip</th>
+                        <th class="gov-th w-[168px]">Retensi</th>
                         <th class="gov-th w-[72px] pr-5 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -83,6 +84,19 @@
                                 <p class="text-slate-400">{{ $s->pengarsip?->name ?? 'Sistem' }}</p>
                             </td>
                             <td class="gov-td text-xs leading-snug">{{ $s->lokasi_arsip ?: '-' }}</td>
+                            <td class="gov-td text-xs">
+                                @if ($s->retensi_kategori)
+                                    <x-badge :value="$s->retensi_kategori" type="retensi" />
+                                    <p class="mt-1 text-slate-500">
+                                        {{ $s->retensi_sampai ? 's.d. ' . $s->retensi_sampai->translatedFormat('d M Y') : 'Permanen' }}
+                                    </p>
+                                    @if ($s->siapMusnah())
+                                        <p class="mt-1 font-semibold text-red-600">Siap musnah</p>
+                                    @endif
+                                @else
+                                    <span class="text-slate-400">Belum ditetapkan</span>
+                                @endif
+                            </td>
                             <td class="gov-td pr-5">
                                 <div class="flex items-center justify-end">
                                     <a href="{{ route('surat-masuk.show', $s) }}" class="rounded-md p-1.5 text-slate-500 hover:bg-gov-50 hover:text-gov-700" title="Lihat">
@@ -93,7 +107,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-14 text-center">
+                            <td colspan="7" class="px-4 py-14 text-center">
                                 <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                                     <x-icon name="document" class="h-6 w-6" />
                                 </span>

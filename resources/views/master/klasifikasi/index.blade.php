@@ -19,6 +19,7 @@
                     <tr>
                         <th class="gov-th">Kode</th>
                         <th class="gov-th">Uraian</th>
+                        <th class="gov-th">Retensi</th>
                         <th class="gov-th">Surat Masuk</th>
                         <th class="gov-th text-right">Aksi</th>
                     </tr>
@@ -28,6 +29,16 @@
                         <tr class="hover:bg-slate-50/70">
                             <td class="gov-td font-mono text-xs font-semibold text-gov-800">{{ $item->kode }}</td>
                             <td class="gov-td font-semibold text-slate-700">{{ $item->uraian }}</td>
+                            <td class="gov-td text-xs">
+                                @if ($item->retensi_kategori)
+                                    <x-badge :value="$item->retensi_kategori" type="retensi" />
+                                    @if ($item->punyaRetensi())
+                                        <span class="ml-1 text-slate-500">{{ $item->retensi_tahun }} tahun</span>
+                                    @endif
+                                @else
+                                    <span class="text-slate-400">Belum ditetapkan</span>
+                                @endif
+                            </td>
                             <td class="gov-td text-xs text-slate-500">{{ $item->surat_masuk_count }}</td>
                             <td class="gov-td">
                                 <div class="flex items-center justify-end gap-1.5">
@@ -44,7 +55,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-4 py-12 text-center text-sm text-slate-500">Belum ada klasifikasi.</td></tr>
+                        <tr><td colspan="5" class="px-4 py-12 text-center text-sm text-slate-500">Belum ada klasifikasi.</td></tr>
                     @endforelse
                 </tbody>
             </table>

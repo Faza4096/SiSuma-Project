@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Penomoran;
 use App\Models\SuratMasuk;
+use App\Models\UsulMusnah;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,20 @@ class NomorService
     {
         return self::berkodeUnik($unitId, 'agenda', 'AGD',
             fn (string $nomor) => SuratMasuk::withTrashed()->where('no_agenda', $nomor)->exists());
+    }
+
+    /** Nomor usul musnah, contoh USM/0001/XI/2026. */
+    public static function usulMusnah(int $unitId): string
+    {
+        return self::berkodeUnik($unitId, 'usul_musnah', 'USM',
+            fn (string $nomor) => UsulMusnah::where('nomor', $nomor)->exists());
+    }
+
+    /** Nomor berita acara pemusnahan, contoh BA/0001/XI/2026. */
+    public static function beritaAcara(int $unitId): string
+    {
+        return self::berkodeUnik($unitId, 'berita_acara', 'BA',
+            fn (string $nomor) => UsulMusnah::where('berita_acara_nomor', $nomor)->exists());
     }
 
     /**

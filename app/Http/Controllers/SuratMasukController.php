@@ -96,6 +96,8 @@ class SuratMasukController extends Controller
         $suratMasuk->load([
             'instansi', 'klasifikasi', 'lampiran.pengunggah', 'pencatat', 'pengarsip',
             'disposisi.pembuat', 'disposisi.tujuan.unit', 'disposisi.tujuan.penyelesai',
+            // Arsip yang sudah dimusnahkan menautkan berita acaranya.
+            'usulMusnahItem.usulMusnah.pemusnah',
         ]);
 
         return view('surat-masuk.show', [
@@ -197,11 +199,19 @@ class SuratMasukController extends Controller
             'lokasi_arsip' => ['required', 'string', 'max:255'],
         ]);
 
+        // Kebijakan retensi disalin saat arsip disimpan agar perubahan
+        // klasifikasi kemudian tidak mengubah status hukum arsip ini.
+        $klasifikasi = $suratMasuk->klasifikasi;
+        $diarsipkan = now();
+
         $suratMasuk->update([
             'status' => 'diarsipkan',
             'lokasi_arsip' => $data['lokasi_arsip'],
-            'diarsipkan_pada' => now(),
+            'diarsipkan_pada' => $diarsipkan,
             'diarsipkan_oleh' => $request->user()->id,
+            'retensi_kategori' => $klasifikasi?->retensi_kategori,
+            'retensi_tahun' => $klasifikasi?->punyaRetensi() ? $klasifikasi->retensi_tahun : null,
+            'retensi_sampai' => $klasifikasi?->retensiSampai($diarsipkan)?->toDateString(),
         ]);
 
         LogAktivitas::catat('surat_masuk.arsip', "{$suratMasuk->no_agenda} → {$data['lokasi_arsip']}");

@@ -14,6 +14,7 @@ use App\Http\Controllers\PengaturanCetakController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RetensiController;
 use App\Http\Controllers\SuratMasukController;
 use App\Http\Controllers\UnitKerjaController;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +72,26 @@ Route::middleware('auth')->group(function () {
     Route::get('register/tujuan/{tujuan}/bukti', [DisposisiController::class, 'unduhBukti'])->name('tujuan.bukti.unduh');
     Route::post('register/tujuan/{tujuan}/bukti', [DisposisiController::class, 'unggahBukti'])->name('tujuan.bukti');
     Route::delete('register/tujuan/{tujuan}/bukti', [DisposisiController::class, 'hapusBukti'])->name('tujuan.bukti.hapus');
+
+    /*
+    | Retensi arsip & usul musnah
+    */
+    Route::middleware('role:admin,super')->group(function () {
+        Route::get('retensi', [RetensiController::class, 'index'])->name('retensi.index');
+        Route::post('retensi', [RetensiController::class, 'store'])->name('retensi.store');
+        Route::get('retensi/{usulMusnah}', [RetensiController::class, 'show'])
+            ->whereNumber('usulMusnah')->name('retensi.show');
+        Route::patch('retensi/{usulMusnah}/tetapkan', [RetensiController::class, 'tetapkan'])
+            ->whereNumber('usulMusnah')->name('retensi.tetapkan');
+        Route::patch('retensi/{usulMusnah}/musnahkan', [RetensiController::class, 'musnahkan'])
+            ->whereNumber('usulMusnah')->name('retensi.musnahkan');
+        Route::delete('retensi/{usulMusnah}', [RetensiController::class, 'destroy'])
+            ->whereNumber('usulMusnah')->name('retensi.destroy');
+        Route::get('retensi/{usulMusnah}/berita-acara', [RetensiController::class, 'beritaAcara'])
+            ->whereNumber('usulMusnah')->name('retensi.berita-acara');
+        Route::get('retensi/{usulMusnah}/berita-acara.pdf', [RetensiController::class, 'beritaAcaraPdf'])
+            ->whereNumber('usulMusnah')->name('retensi.berita-acara.pdf');
+    });
 
     /*
     | Arsip surat

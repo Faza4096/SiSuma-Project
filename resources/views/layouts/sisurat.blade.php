@@ -56,6 +56,9 @@
                     <a href="{{ route('arsip.index') }}" class="gov-nav {{ request()->routeIs('arsip.*') ? 'gov-nav-active' : '' }}">
                         <x-icon name="document" class="h-[18px] w-[18px] shrink-0" /> Diarsipkan
                     </a>
+                    <a href="{{ route('retensi.index') }}" class="gov-nav {{ request()->routeIs('retensi.*') ? 'gov-nav-active' : '' }}">
+                        <x-icon name="calendar" class="h-[18px] w-[18px] shrink-0" /> Retensi
+                    </a>
                     <a href="{{ route('laporan.index') }}" class="gov-nav {{ request()->routeIs('laporan.*') ? 'gov-nav-active' : '' }}">
                         <x-icon name="chart" class="h-[18px] w-[18px] shrink-0" /> Laporan
                     </a>
