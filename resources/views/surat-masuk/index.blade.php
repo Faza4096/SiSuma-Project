@@ -8,6 +8,9 @@
         <x-icon name="chart" class="h-4 w-4" /> Laporan
     </a>
     @if (auth()->user()->bolehKelolaSurat())
+        <a href="{{ route('surat-masuk.sampah') }}" class="gov-btn-outline">
+            <x-icon name="trash" class="h-4 w-4" /> Arsip Terhapus
+        </a>
         <a href="{{ route('surat-masuk.create') }}" class="gov-btn">
             <x-icon name="plus" class="h-4 w-4" /> Catat Surat Masuk
         </a>

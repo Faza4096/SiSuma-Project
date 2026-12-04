@@ -63,4 +63,62 @@ class PerbaikanAuditTest extends TestCase
 
         $this->assertSame('diarsipkan', $surat->fresh()->status);
     }
+
+    public function test_surat_terhapus_tampil_di_arsip_terhapus_dan_dapat_dipulihkan(): void
+    {
+        $super = User::factory()->super()->create();
+        $surat = $this->suratMasuk($super);
+
+        $this->actingAs($super)
+            ->delete(route('surat-masuk.destroy', $surat))
+            ->assertRedirect(route('surat-masuk.index'));
+        $this->assertSoftDeleted($surat);
+
+        $this->actingAs($super)
+            ->get(route('surat-masuk.sampah'))
+            ->assertOk()
+            ->assertSee('Arsip Terhapus')
+            ->assertSee($surat->no_agenda)
+            ->assertSee($surat->perihal);
+
+        $this->actingAs($super)
+            ->patch(route('surat-masuk.pulihkan', $surat))
+            ->assertRedirect(route('surat-masuk.show', $surat))
+            ->assertSessionHas('ok');
+
+        $this->assertNotSoftDeleted($surat);
+        $this->actingAs($super)->get(route('surat-masuk.show', $surat))->assertOk();
+    }
+
+    public function test_surat_terhapus_dapat_dihapus_permanen_dari_arsip_terhapus(): void
+    {
+        $super = User::factory()->super()->create();
+        $surat = $this->suratMasuk($super);
+
+        $this->actingAs($super)->delete(route('surat-masuk.destroy', $surat));
+
+        $this->actingAs($super)
+            ->get(route('surat-masuk.hapus-permanen.form', $surat))
+            ->assertOk()
+            ->assertSee($surat->no_agenda);
+
+        $this->actingAs($super)
+            ->delete(route('surat-masuk.hapus-permanen', $surat), ['konfirmasi' => $surat->no_agenda])
+            ->assertRedirect(route('surat-masuk.sampah'));
+
+        $this->assertNull(SuratMasuk::withTrashed()->find($surat->id));
+    }
+
+    public function test_pulihkan_surat_yang_tidak_terhapus_ditolak(): void
+    {
+        $super = User::factory()->super()->create();
+        $surat = $this->suratMasuk($super);
+
+        $this->actingAs($super)
+            ->patch(route('surat-masuk.pulihkan', $surat))
+            ->assertRedirect()
+            ->assertSessionHas('err');
+
+        $this->assertNotSoftDeleted($surat);
+    }
 }

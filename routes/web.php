@@ -38,6 +38,11 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('suratMasuk')->name('surat-masuk.show');
 
     Route::middleware('role:admin,super')->group(function () {
+        // Harus dideklarasikan sebelum rute berparameter agar tidak tertukar.
+        Route::get('surat-masuk/sampah', [SuratMasukController::class, 'sampah'])->name('surat-masuk.sampah');
+        Route::patch('surat-masuk/{suratMasuk}/pulihkan', [SuratMasukController::class, 'pulihkan'])
+            ->whereNumber('suratMasuk')->withTrashed()->name('surat-masuk.pulihkan');
+
         Route::get('surat-masuk/create', [SuratMasukController::class, 'create'])->name('surat-masuk.create');
         Route::post('surat-masuk', [SuratMasukController::class, 'store'])->name('surat-masuk.store');
         Route::get('surat-masuk/{suratMasuk}/edit', [SuratMasukController::class, 'edit'])->name('surat-masuk.edit');
@@ -142,10 +147,12 @@ Route::middleware('auth')->group(function () {
     | Pemeliharaan data: hapus permanen surat beserta berkasnya (Administrator & Super).
     */
     Route::middleware('role:admin,super')->group(function () {
+        // withTrashed: konfirmasi dan penghapusan permanen juga berlaku untuk
+        // surat yang sudah berada di arsip terhapus.
         Route::get('surat-masuk/{suratMasuk}/permanen', [SuratMasukController::class, 'formHapusPermanen'])
-            ->whereNumber('suratMasuk')->name('surat-masuk.hapus-permanen.form');
+            ->whereNumber('suratMasuk')->withTrashed()->name('surat-masuk.hapus-permanen.form');
         Route::delete('surat-masuk/{suratMasuk}/permanen', [SuratMasukController::class, 'hapusPermanen'])
-            ->whereNumber('suratMasuk')->name('surat-masuk.hapus-permanen');
+            ->whereNumber('suratMasuk')->withTrashed()->name('surat-masuk.hapus-permanen');
     });
 
     /*

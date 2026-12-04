@@ -152,6 +152,34 @@ class SuratMasukController extends Controller
         return redirect()->route('surat-masuk.index')->with('ok', "Surat masuk {$nomor} dipindahkan ke arsip terhapus.");
     }
 
+    /** Arsip terhapus: surat yang di-soft delete dan menunggu dipulihkan. */
+    public function sampah(Request $request)
+    {
+        $items = SuratMasuk::onlyTrashed()
+            ->with('instansi')
+            ->terlihatOleh($request->user())
+            ->latest('deleted_at')
+            ->paginate(15);
+
+        return view('surat-masuk.sampah', ['surat' => $items]);
+    }
+
+    /** Pulihkan surat dari arsip terhapus. */
+    public function pulihkan(SuratMasuk $suratMasuk)
+    {
+        $this->authorize('pulihkan', $suratMasuk);
+
+        if (! $suratMasuk->trashed()) {
+            return back()->with('err', 'Surat ini tidak berada di arsip terhapus.');
+        }
+
+        $suratMasuk->restore();
+        LogAktivitas::catat('surat_masuk.pulihkan', $suratMasuk->no_agenda);
+
+        return redirect()->route('surat-masuk.show', $suratMasuk)
+            ->with('ok', "Surat masuk {$suratMasuk->no_agenda} dipulihkan dari arsip terhapus.");
+    }
+
     /** Halaman konfirmasi sebelum surat dihapus permanen. */
     public function formHapusPermanen(SuratMasuk $suratMasuk)
     {
@@ -162,17 +190,19 @@ class SuratMasukController extends Controller
             'judul' => 'Hapus Permanen Surat Masuk',
             'nomor' => $suratMasuk->no_agenda,
             'aksi' => route('surat-masuk.hapus-permanen', $suratMasuk),
-            'batal' => route('surat-masuk.show', $suratMasuk),
+            'batal' => $suratMasuk->trashed()
+                ? route('surat-masuk.sampah')
+                : route('surat-masuk.show', $suratMasuk),
             'rincian' => [
                 'Nomor agenda' => $suratMasuk->no_agenda,
                 'Nomor surat' => $suratMasuk->no_surat,
                 'Perihal' => $suratMasuk->perihal,
                 'Register yang ikut terhapus' => $suratMasuk->disposisi()->withTrashed()->count(),
-                'Lampiran' => $suratMasuk->lampiran()->count() . ' berkas',
+                'Lampiran' => $suratMasuk->lampiran()->count().' berkas',
             ],
             'peringatan' => 'Tindakan ini membuang surat beserta '
-                . $suratMasuk->disposisi()->withTrashed()->count()
-                . ' register, lampiran, kartu PDF, dan bukti tindak lanjut.',
+                .$suratMasuk->disposisi()->withTrashed()->count()
+                .' register, lampiran, kartu PDF, dan bukti tindak lanjut.',
             'penjelasan' => 'Berkasnya ikut dibuang dari penyimpanan.',
         ]);
     }
@@ -183,10 +213,11 @@ class SuratMasukController extends Controller
         $this->authorize('hapusPermanen', $suratMasuk);
 
         $nomor = $suratMasuk->no_agenda;
+        $dariSampah = $suratMasuk->trashed();
         $hapus->masuk($suratMasuk);
         LogAktivitas::catat('surat_masuk.hapus_permanen', $nomor);
 
-        return redirect()->route('surat-masuk.index')
+        return redirect()->route($dariSampah ? 'surat-masuk.sampah' : 'surat-masuk.index')
             ->with('ok', "Surat masuk {$nomor} beserta register-nya dihapus permanen.");
     }
 

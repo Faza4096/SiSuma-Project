@@ -49,6 +49,12 @@ class SuratMasukPolicy
         return $user->bolehHapusPermanen();
     }
 
+    /** Pulihkan surat yang dipindahkan ke arsip terhapus. */
+    public function pulihkan(User $user, SuratMasuk $surat): bool
+    {
+        return $user->bolehKelolaSurat();
+    }
+
     public function arsipkan(User $user, SuratMasuk $surat): bool
     {
         return $user->bolehKelolaSurat() && $surat->bisaDiarsipkan();
