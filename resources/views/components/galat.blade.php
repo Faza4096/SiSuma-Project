@@ -5,8 +5,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#082522">
     <title>{{ $kode }} — SiSuma</title>
     <link rel="icon" type="image/png" href="{{ asset('img/favicon-lambang.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     @vite('resources/css/app.css')
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-700">
