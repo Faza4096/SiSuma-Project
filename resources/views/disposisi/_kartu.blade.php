@@ -1,5 +1,9 @@
 @php
     /** @var \App\Models\Disposisi $d */
+    $blanko = $blanko ?? false;
+    // Mode blanko mengikuti jarak baris form instansi; kartu lengkap tetap 7 mm.
+    $jarakBaris = $blanko ? $instansi->blankoJarakBaris() : 7.0;
+    $garisBaris = number_format($jarakBaris - 0.6, 2, '.', '');
 @endphp
 
 <style>
@@ -61,9 +65,50 @@
 
     .kd-halaman { page-break-after: always; }
     .kd-halaman-terakhir { page-break-after: auto; }
+
+    /*
+     * Mode blanko: lembar form sudah tercetak di instansi, jadi kop, label, kotak,
+     * dan garis tidak ikut tercetak. Semuanya disembunyikan (bukan dihapus) supaya
+     * ruangnya tetap dan posisi isian sama persis dengan kartu lengkap.
+     */
+    .kd-overlay .kd-kop-logo img,
+    .kd-overlay .kd-kop-nama,
+    .kd-overlay .kd-kop-judul,
+    .kd-overlay .kd-lbl,
+    .kd-overlay .kd-titik-dua,
+    .kd-overlay .kd-titik-col,
+    .kd-overlay .kd-catatan,
+    .kd-overlay .kd-kotak,
+    .kd-overlay .kd-garis-ganda,
+    .kd-overlay .kd-garis-kosong,
+    /*
+     * Keterangan di samping isian (Dari, Perihal, Tgl. Surat, No. Surat, dan
+     * titik dua) sudah tercetak pada form instansi, jadi tidak ikut dicetak.
+     * Isiannya sendiri tetap tercetak. Kolomnya tetap memakan ruang (visibility,
+     * bukan display) supaya posisi isian sama persis dengan kartu lengkap.
+     */
+    .kd-overlay .kd-data td.kd-lbl-col,
+    .kd-overlay .kd-data td.kd-titik-col { visibility: hidden; }
+
+    @if ($blanko)
+        /*
+         * Jarak antar baris isian bisa berbeda dari kartu lengkap karena form
+         * instansi tiap tempat tidak sama. Nilai dari Pengaturan Instansi; tinggi
+         * baris = line-height + padding 0,3 mm atas-bawah (default 7 mm -> 6,4 mm).
+         */
+        .kd-overlay .kd-data td.kd-val-col { line-height: {{ $garisBaris }}mm; }
+    @endif
+
+    /* Warna garis dibuat transparan agar tebal garisnya tetap dan tata letak tidak bergeser. */
+    .kd-overlay .kd-atas > tbody > tr > td,
+    .kd-overlay .kd-atas > tbody > tr > td.kd-atas-kiri,
+    .kd-overlay .kd-baris td.kd-val,
+    .kd-overlay .kd-data td.kd-val-col,
+    .kd-overlay .kd-dua,
+    .kd-overlay .kd-dua > tbody > tr > td.kd-kiri { border-color: transparent; }
 </style>
 
-<div class="kd-sheet">
+<div class="kd-sheet{{ $blanko ? ' kd-overlay' : '' }}">
     <table class="kd-kop">
         <tr>
             <td class="kd-kop-logo">
@@ -88,14 +133,14 @@
                     <tr>
                         <td class="kd-lbl">INDEX</td>
                         <td class="kd-titik-dua">:</td>
-                        <td class="kd-val">{{ $d->indeks }}</td>
+                        <td class="kd-val" data-ukur="INDEX">{{ $d->indeks }}</td>
                     </tr>
                 </table>
                 <div class="kd-garis-kosong"></div>
             </td>
             <td>
                 <div class="kd-lbl">TANGGAL PENYELESAIAN</div>
-                <div class="kd-val kd-tanggal">{{ $d->tgl_penyelesaian?->translatedFormat('d F Y') }}</div>
+                <div class="kd-val kd-tanggal" data-ukur="Tanggal Penyelesaian">{{ $d->tgl_penyelesaian?->translatedFormat('d F Y') }}</div>
             </td>
         </tr>
     </table>
@@ -104,12 +149,12 @@
         <tr>
             <td class="kd-lbl-col">Dari</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col">{{ $d->asal() }}</td>
+            <td class="kd-val-col" data-ukur="Dari">{{ $d->asal() }}</td>
         </tr>
         <tr>
             <td class="kd-lbl-col">Perihal</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col">{{ $d->perihal() }}</td>
+            <td class="kd-val-col" data-ukur="Perihal">{{ $d->perihal() }}</td>
         </tr>
         <tr>
             <td class="kd-lbl-col"></td>
@@ -119,12 +164,12 @@
         <tr>
             <td class="kd-lbl-col">Tgl. Surat</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col">{{ $d->tanggalSurat()?->translatedFormat('d F Y') }}</td>
+            <td class="kd-val-col" data-ukur="Tgl. Surat">{{ $d->tanggalSurat()?->translatedFormat('d F Y') }}</td>
         </tr>
         <tr>
             <td class="kd-lbl-col">No. Surat</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col">{{ $d->nomorSuratAsli() }}</td>
+            <td class="kd-val-col" data-ukur="No. Surat">{{ $d->nomorSuratAsli() }}</td>
         </tr>
     </table>
 
@@ -134,11 +179,11 @@
         <tr>
             <td class="kd-kiri">
                 <div class="kd-lbl">INSTRUKSI / INFORMASI *)</div>
-                <div class="kd-instruksi">{{ $d->instruksi }}</div>
+                <div class="kd-instruksi" data-ukur="Instruksi">{{ $d->instruksi }}</div>
             </td>
             <td class="kd-kanan">
                 <div class="kd-lbl">DITERUSKAN KEPADA:</div>
-                <table class="kd-tujuan">
+                <table class="kd-tujuan" data-ukur="Diteruskan kepada">
                     @forelse ($d->tujuan as $t)
                         <tr>
                             <td class="kd-kotak-cell"><span class="kd-kotak"></span></td>

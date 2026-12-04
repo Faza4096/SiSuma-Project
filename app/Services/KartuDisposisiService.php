@@ -55,30 +55,50 @@ class KartuDisposisiService
         return $ada ? $disposisi : $this->simpan($disposisi);
     }
 
+    /**
+     * PDF isian saja untuk dicetak di atas lembar form yang sudah tercetak di
+     * instansi: kop, label, kotak, dan garis tidak ikut tercetak.
+     */
+    public function unduhIsian(Disposisi $disposisi)
+    {
+        $disposisi->loadMissing(['suratMasuk.instansi', 'tujuan.unit', 'pembuat']);
+
+        $nama = preg_replace('/\.pdf$/i', '', $disposisi->namaBerkasKartu()).' - isian blanko.pdf';
+
+        return response($this->pdf(collect([$disposisi]), true)->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$nama.'"',
+        ]);
+    }
+
     /** Gabungan beberapa kartu dalam satu PDF (satu kartu per halaman). */
-    public function unduhBanyak(Collection $items)
+    public function unduhBanyak(Collection $items, bool $blanko = false)
     {
         $items->loadMissing(['suratMasuk.instansi', 'tujuan.unit', 'pembuat']);
 
-        $nama = $items->count() === 1
-            ? $items->first()->namaBerkasKartu()
-            : 'Kartu Register - '.$items->count().' kartu - '.now()->format('Y-m-d').'.pdf';
+        $nama = match (true) {
+            $items->count() > 1 => ($blanko ? 'Isian Blanko - ' : 'Kartu Register - ')
+                .$items->count().' kartu - '.now()->format('Y-m-d').'.pdf',
+            $blanko => preg_replace('/\.pdf$/i', '', $items->first()->namaBerkasKartu()).' - isian blanko.pdf',
+            default => $items->first()->namaBerkasKartu(),
+        };
 
-        return $this->pdf($items)->download($nama);
+        return $this->pdf($items, $blanko)->download($nama);
     }
 
-    public function html(Collection $items): string
+    public function html(Collection $items, bool $blanko = false): string
     {
         return view('disposisi.kartu-pdf', [
             'items' => $items,
             'instansi' => PengaturanInstansi::current(),
             'logo' => PengaturanInstansi::current()->logoDataUri(),
+            'blanko' => $blanko,
         ])->render();
     }
 
-    private function pdf(Collection $items)
+    private function pdf(Collection $items, bool $blanko = false)
     {
-        return Pdf::loadHTML($this->html($items))
+        return Pdf::loadHTML($this->html($items, $blanko))
             ->setPaper([0, 0, self::LEBAR_PT, self::TINGGI_PT], 'portrait')
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'DejaVu Serif');

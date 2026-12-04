@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Disposisi;
+use App\Models\PengaturanInstansi;
 use App\Models\User;
 use App\Services\KartuDisposisiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,6 +101,116 @@ class KartuDisposisiSetengahFolioTest extends TestCase
         $this->assertStringContainsString('laporkan hasilnya', $teks);
     }
 
+    /**
+     * Mode blanko mencetak isian saja di atas form yang sudah tercetak di instansi:
+     * kop, label, kotak, dan garis tidak ikut tercetak, tetapi posisi isian tetap
+     * sama dengan kartu lengkap sehingga pas dengan form.
+     */
+    public function test_cetak_isian_blanko_tanpa_menggeser_posisi_isian(): void
+    {
+        Storage::fake('local');
+
+        $pimpinan = User::factory()->super()->create();
+
+        $surat = $this->suratMasuk($pimpinan, [
+            'perihal' => 'Undangan Rapat Koordinasi Kesehatan Lingkungan',
+        ]);
+
+        $disposisi = $this->disposisi($surat, $pimpinan, [$this->unit('Sekretariat')], [
+            'indeks' => '400.7/2',
+            'instruksi' => 'Hadir tepat waktu dan siapkan bahan.',
+        ]);
+
+        $lengkap = $this->pdfKartu($disposisi);
+        $isian = app(KartuDisposisiService::class)->unduhIsian($disposisi)->getContent();
+
+        $this->assertSame(1, $this->jumlahHalaman($isian), 'Isian blanko meluber ke halaman kedua.');
+
+        [$lebar, $tinggi] = $this->ukuranHalaman($isian);
+        $this->assertEqualsWithDelta(self::LEBAR, $lebar, 1, 'Lebar halaman bukan setengah folio (16,5 cm).');
+        $this->assertEqualsWithDelta(self::TINGGI, $tinggi, 1, 'Tinggi halaman bukan setengah folio (21,5 cm).');
+
+        $teks = $this->teksPdf($isian);
+
+        // Isian Dari, Perihal, Tgl. Surat, dan No. Surat tetap tercetak pada mode blanko.
+        $isianBlanko = [
+            '400.7/2',
+            'Hadir tepat waktu',
+            'Unit Sekretariat',
+            'Undangan Rapat Koordinasi',
+            $disposisi->nomorSuratAsli(),
+            $disposisi->tanggalSurat()?->translatedFormat('d F Y'),
+        ];
+
+        foreach ($isianBlanko as $isi) {
+            $this->assertStringContainsString($isi, $teks, 'Isian hilang pada mode blanko: '.$isi);
+        }
+
+        // Keterangan di samping isian (Dari, Perihal, Tgl. Surat, No. Surat) sudah
+        // tercetak pada form instansi, jadi tidak boleh ikut tercetak.
+        foreach (['Dari', 'Perihal', 'Tgl. Surat', 'No. Surat'] as $keterangan) {
+            $this->assertStringNotContainsString($keterangan, $teks, 'Keterangan form ikut tercetak pada mode blanko: '.$keterangan);
+        }
+
+        // Kartu lengkap tetap mencetak seluruh isian tersebut.
+        $teksLengkap = $this->teksPdf($lengkap);
+
+        foreach (['Undangan Rapat Koordinasi', 'Perihal', 'Tgl. Surat', 'No. Surat', $disposisi->nomorSuratAsli()] as $isi) {
+            $this->assertStringContainsString($isi, $teksLengkap, 'Kartu lengkap kehilangan isian: '.$isi);
+        }
+
+        foreach (['KARTU REGISTER', 'TANGGAL PENYELESAIAN', 'INSTRUKSI', 'DITERUSKAN KEPADA', 'Coret yang tidak perlu'] as $cetakan) {
+            $this->assertStringNotContainsString($cetakan, $teks, 'Cetakan form ikut tercetak pada mode blanko: '.$cetakan);
+        }
+
+        // Setiap baris isian harus berada di posisi yang sama seperti kartu lengkap.
+        $this->assertSame(
+            [],
+            array_values(array_diff($this->posisiTeks($isian), $this->posisiTeks($lengkap))),
+            'Ada isian yang bergeser dari posisi kartu lengkap.'
+        );
+    }
+
+    /**
+     * Geseran di Pengaturan Instansi harus menggeser seluruh isian blanko tanpa
+     * mengubah ukuran kertas maupun jarak antar-isian.
+     */
+    public function test_geseran_blanko_menggeser_seluruh_isian(): void
+    {
+        Storage::fake('local');
+
+        $pimpinan = User::factory()->super()->create();
+        $disposisi = $this->disposisi($this->suratMasuk($pimpinan), $pimpinan, [$this->unit('TU')]);
+
+        $tanpa = app(KartuDisposisiService::class)->unduhIsian($disposisi)->getContent();
+
+        PengaturanInstansi::current()->update(['blanko_geser_x' => 3, 'blanko_geser_y' => 2]);
+
+        $geser = app(KartuDisposisiService::class)->unduhIsian($disposisi)->getContent();
+
+        $this->assertSame(1, $this->jumlahHalaman($geser));
+        [$lebar, $tinggi] = $this->ukuranHalaman($geser);
+        $this->assertEqualsWithDelta(self::LEBAR, $lebar, 1, 'Ukuran kertas berubah karena geseran.');
+        $this->assertEqualsWithDelta(self::TINGGI, $tinggi, 1, 'Ukuran kertas berubah karena geseran.');
+
+        $awal = $this->posisiTeks($tanpa);
+        $akhir = $this->posisiTeks($geser);
+
+        $this->assertCount(count($awal), $akhir, 'Jumlah baris isian berubah karena geseran.');
+
+        // 3 mm ke kanan, 2 mm ke bawah (sumbu y PDF dihitung dari bawah halaman).
+        $dx = 3 * 72 / 25.4;
+        $dy = -2 * 72 / 25.4;
+
+        foreach ($awal as $i => $posisi) {
+            [$x, $y] = array_map('floatval', explode(' ', $posisi));
+            [$x2, $y2] = array_map('floatval', explode(' ', $akhir[$i]));
+
+            $this->assertEqualsWithDelta($x + $dx, $x2, 0.6, 'Isian tidak bergeser tepat '.$dx.' pt ke kanan.');
+            $this->assertEqualsWithDelta($y + $dy, $y2, 0.6, 'Isian tidak bergeser tepat '.(-$dy).' pt ke bawah.');
+        }
+    }
+
     private function pdfKartu(Disposisi $disposisi): string
     {
         app(KartuDisposisiService::class)->simpan($disposisi);
@@ -174,6 +285,14 @@ class KartuDisposisiSetengahFolioTest extends TestCase
         preg_match_all('/BT\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Td/', $this->teksPdf($pdf), $cocok, PREG_SET_ORDER);
 
         return min(array_map(fn ($baris) => (float) $baris[2], $cocok));
+    }
+
+    /** @return string[] daftar posisi "x y" tiap baris teks pada halaman. */
+    private function posisiTeks(string $pdf): array
+    {
+        preg_match_all('/BT\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Td/', $this->teksPdf($pdf), $cocok, PREG_SET_ORDER);
+
+        return array_map(fn ($baris) => $baris[1].' '.$baris[2], $cocok);
     }
 
     /** Isi stream PDF yang sudah didekompres (operator gambar teks). */

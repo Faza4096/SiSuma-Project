@@ -15,7 +15,14 @@ class PengaturanInstansi extends Model
 
     protected $fillable = [
         'nama', 'unit', 'alamat', 'telepon', 'email', 'website', 'logo_path',
-        'pejabat_nama', 'pejabat_jabatan',
+        'pejabat_nama', 'pejabat_jabatan', 'blanko_geser_x', 'blanko_geser_y',
+        'blanko_jarak_baris',
+    ];
+
+    protected $casts = [
+        'blanko_geser_x' => 'float',
+        'blanko_geser_y' => 'float',
+        'blanko_jarak_baris' => 'float',
     ];
 
     /** Selalu ada satu baris pengaturan. */
@@ -32,6 +39,65 @@ class PengaturanInstansi extends Model
     public function namaUnit(): string
     {
         return $this->unit ?: config('sisurat.instansi.unit');
+    }
+
+    /**
+     * Geseran cetak mode blanko (mm) dibatasi ±10 mm supaya kartu tetap satu
+     * halaman setengah folio.
+     */
+    public function blankoGeserX(): float
+    {
+        return round(min(10.0, max(-10.0, (float) $this->blanko_geser_x)), 2);
+    }
+
+    public function blankoGeserY(): float
+    {
+        return round(min(10.0, max(-10.0, (float) $this->blanko_geser_y)), 2);
+    }
+
+    /**
+     * Jarak antar baris isian mode blanko (mm), dibatasi 4–20 mm. Default 7 mm
+     * sama dengan tinggi baris kartu lengkap (line-height 6,4 mm + padding 0,3).
+     */
+    public function blankoJarakBaris(): float
+    {
+        $jarak = (float) $this->blanko_jarak_baris;
+
+        if ($jarak <= 0) {
+            $jarak = 7.0;
+        }
+
+        return round(min(20.0, max(4.0, $jarak)), 2);
+    }
+
+    /**
+     * Tinggi teks (line-height) untuk jarak baris terpilih: tinggi baris minus
+     * padding 0,3 mm atas-bawah yang sudah dipakai tabel isian.
+     */
+    public function blankoLineHeight(): float
+    {
+        return round($this->blankoJarakBaris() - 0.6, 2);
+    }
+
+    /**
+     * Margin halaman kartu register (mm): atas, kanan, bawah, kiri.
+     *
+     * Kartu selalu dicetak pada kertas 165 × 215 mm dengan margin 10 mm, jadi
+     * area cetak 145 × 195 mm. Mode blanko menggeser margin kiri/atas dan
+     * mengimbanginya di kanan/bawah, sehingga total margin tetap 20 mm per sisi:
+     * area cetak tidak berubah dan tata letak isian tidak ikut melar.
+     */
+    public function marginKartu(bool $blanko = false): array
+    {
+        $x = $blanko ? $this->blankoGeserX() : 0.0;
+        $y = $blanko ? $this->blankoGeserY() : 0.0;
+
+        return [
+            'atas' => round(10 + $y, 2),
+            'kanan' => round(10 - $x, 2),
+            'bawah' => round(10 - $y, 2),
+            'kiri' => round(10 + $x, 2),
+        ];
     }
 
     public function namaKop(): string

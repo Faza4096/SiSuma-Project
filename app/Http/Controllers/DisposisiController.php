@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Disposisi;
 use App\Models\DisposisiTujuan;
 use App\Models\LogAktivitas;
+use App\Models\PengaturanInstansi;
 use App\Models\SuratMasuk;
 use App\Models\UnitKerja;
 use App\Models\User;
@@ -28,8 +29,8 @@ class DisposisiController extends Controller
         return view('disposisi.index', [
             'items' => $items,
             'units' => UnitKerja::orderBy('nama')->get(),
-            'terpilih' => (array) $request->query('ids', []),
             'menunggu' => $this->belumDiregister($request->user()),
+            'instansi' => PengaturanInstansi::current(),
         ]);
     }
 
@@ -102,10 +103,32 @@ class DisposisiController extends Controller
         return view('disposisi.kartu', ['d' => $disposisi]);
     }
 
-    /** Unduh PDF kartu satu register (dibuat ulang bila berkas hilang). */
-    public function pdf(Disposisi $disposisi)
+    /**
+     * Halaman uji kalibrasi: penggaris mm pada area isian form instansi, supaya
+     * selisih posisi isian terbaca dalam mm sebelum mencetak blanko sungguhan.
+     */
+    public function kalibrasi()
+    {
+        return view('disposisi.kalibrasi', [
+            'instansi' => PengaturanInstansi::current(),
+            // Contoh isian untuk pratinjau posisi; halaman tetap terbuka bila register kosong.
+            'contoh' => Disposisi::query()->latest('id')->first(),
+        ]);
+    }
+
+    /**
+     * Unduh PDF kartu satu register (dibuat ulang bila berkas hilang). Dengan
+     * parameter blanko, yang dicetak hanya isian untuk lembar form instansi.
+     */
+    public function pdf(Request $request, Disposisi $disposisi)
     {
         $this->authorize('unduhKartu', $disposisi);
+
+        if ($request->boolean('blanko')) {
+            LogAktivitas::catat('kartu.unduh.isian', $disposisi->nomorSurat());
+
+            return app(KartuDisposisiService::class)->unduhIsian($disposisi);
+        }
 
         $disposisi = app(KartuDisposisiService::class)->pastikan($disposisi);
         LogAktivitas::catat('kartu.unduh', $disposisi->nomorSurat());
@@ -119,6 +142,7 @@ class DisposisiController extends Controller
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer', 'exists:disposisi,id'],
+            'blanko' => ['sometimes', 'boolean'],
         ]);
 
         $items = Disposisi::with('suratMasuk', 'tujuan.unit', 'pembuat')
@@ -129,9 +153,12 @@ class DisposisiController extends Controller
             $this->authorize('unduhKartu', $item);
         }
 
-        LogAktivitas::catat('kartu.unduh.massal', $items->count().' kartu register');
+        $blanko = (bool) ($data['blanko'] ?? false);
 
-        return app(KartuDisposisiService::class)->unduhBanyak($items);
+        LogAktivitas::catat('kartu.unduh.massal', $items->count().' kartu register'
+            .($blanko ? ' (isian blanko)' : ''));
+
+        return app(KartuDisposisiService::class)->unduhBanyak($items, $blanko);
     }
 
     /**

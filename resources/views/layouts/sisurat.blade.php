@@ -59,6 +59,10 @@
                     <a href="{{ route('laporan.index') }}" class="gov-nav {{ request()->routeIs('laporan.*') ? 'gov-nav-active' : '' }}">
                         <x-icon name="chart" class="h-[18px] w-[18px] shrink-0" /> Laporan
                     </a>
+                    {{-- Bisa dibuka staf (Super TU) juga: hanya mengatur posisi isian, bukan identitas instansi. --}}
+                    <a href="{{ route('pengaturan.cetak.edit') }}" class="gov-nav {{ request()->routeIs('pengaturan.cetak.*') ? 'gov-nav-active' : '' }}">
+                        <x-icon name="print" class="h-[18px] w-[18px] shrink-0" /> Posisi Cetak
+                    </a>
                 </div>
             </div>
 

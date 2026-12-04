@@ -6,9 +6,16 @@
     <title>Kartu Register {{ $d->nomorSurat() }} — SiSuma</title>
     <link rel="icon" type="image/png" href="{{ asset('img/favicon-lambang.png') }}">
     @vite(['resources/css/app.css'])
+    @php
+        $instansi = \App\Models\PengaturanInstansi::current();
+        $logo = $instansi->logoDataUri();
+        $blanko = request()->boolean('blanko');
+        $margin = $instansi->marginKartu($blanko);
+    @endphp
     <style>
-        /* Setengah folio: 16,5 cm × 21,5 cm. */
-        @page { size: 165mm 215mm; margin: 10mm; }
+        /* Setengah folio: 16,5 cm × 21,5 cm. Mode blanko menggeser margin agar
+           isian pas di form instansi; area cetak tetap 145 × 195 mm. */
+        @page { size: 165mm 215mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
 
         .kartu-kertas {
             box-sizing: border-box;
@@ -18,6 +25,13 @@
             padding: 10mm;
             background: #fff;
             border: 1px solid #d7dee7;
+        }
+
+        /* Mode blanko di layar: bingkai putus-putus menandai batas kertas cetak dan
+           padding mengikuti margin cetak, jadi pratinjau sama dengan hasil cetak. */
+        .kartu-kertas.kartu-blanko {
+            border-style: dashed;
+            padding: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm;
         }
 
         /* Awalan .kartu-kertas dipakai agar aturan ini menang atas gaya kartu yang
@@ -51,38 +65,69 @@
         }
 
         @media print {
-            body { background: #fff !important; padding: 0 !important; }
-            .toolbar-kartu { display: none !important; }
-            .kartu-kertas { width: auto; max-width: none; margin: 0; padding: 0; border: 0; }
+            html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+
+            /* Toolbar dan catatan mode blanko hanya untuk layar; bila ikut tercetak,
+               isian terdorong ke bawah dan bagian bawah kartu terpotong. */
+            .toolbar-kartu, .kartu-info { display: none !important; }
+
+            /* Mode blanko memakai padding margin cetak untuk pratinjau di layar. Saat
+               mencetak, padding itu harus nol: margin sudah diatur @page. Tanpa ini
+               isian bergeser ~10 mm dan melewati area cetak sehingga terpotong. */
+            .kartu-kertas,
+            .kartu-kertas.kartu-blanko { width: auto; max-width: none; margin: 0; padding: 0; border: 0; }
         }
     </style>
 </head>
 <body class="min-h-screen bg-slate-100 py-6">
-@php
-    $instansi = \App\Models\PengaturanInstansi::current();
-    $logo = $instansi->logoDataUri();
-@endphp
-
 <div class="toolbar-kartu mx-auto mb-4 flex w-full max-w-[165mm] flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
     <div class="min-w-0">
-        <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Kartu Register · ½ Folio</p>
+        <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+            {{ $blanko ? 'Isian Kartu Register · Blanko ½ Folio' : 'Kartu Register · ½ Folio' }}
+        </p>
         <p class="truncate font-mono text-sm font-semibold text-gov-900">{{ $d->nomorSurat() }}</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
         <a href="{{ $d->tautanSurat() }}" class="gov-btn-outline">
             <x-icon name="arrow-left" class="h-4 w-4" /> Kembali
         </a>
-        <a href="{{ route('register.pdf', $d) }}" class="gov-btn-outline">
-            <x-icon name="download" class="h-4 w-4" /> Unduh PDF
-        </a>
-        <button type="button" onclick="window.print()" class="gov-btn">
+        @if ($blanko)
+            <a href="{{ route('register.kartu', $d) }}" class="gov-btn-outline">
+                <x-icon name="print" class="h-4 w-4" /> Kartu Lengkap
+            </a>
+            <a href="{{ route('register.pdf', ['disposisi' => $d, 'blanko' => 1]) }}" class="gov-btn-outline">
+                <x-icon name="download" class="h-4 w-4" /> Unduh Isian
+            </a>
+        @else
+            <a href="{{ route('register.kartu', ['disposisi' => $d, 'blanko' => 1]) }}" class="gov-btn-outline">
+                <x-icon name="print" class="h-4 w-4" /> Cetak Isian
+            </a>
+            <a href="{{ route('register.pdf', $d) }}" class="gov-btn-outline">
+                <x-icon name="download" class="h-4 w-4" /> Unduh PDF
+            </a>
+        @endif
+        <button type="button" data-cetak class="gov-btn">
             <x-icon name="print" class="h-4 w-4" /> Cetak
         </button>
     </div>
 </div>
 
-<div class="kartu-kertas">
-    @include('disposisi._kartu', ['d' => $d, 'instansi' => $instansi, 'logo' => $logo])
+@if ($blanko)
+    <p class="kartu-info mx-auto mb-3 w-full max-w-[165mm] text-xs leading-relaxed text-slate-600">
+        Mode blanko: kop, label, kotak, dan garis tidak ikut tercetak. Masukkan kertas form
+        register yang sudah tercetak di instansi ke printer; hanya isian di bawah ini yang tercetak,
+        pada posisi yang sama dengan form. Geseran saat ini: X {{ $instansi->blankoGeserX() }} mm,
+        Y {{ $instansi->blankoGeserY() }} mm — atur di
+        <a href="{{ route('pengaturan.edit') }}" class="gov-link">Pengaturan Instansi</a>.
+    </p>
+@endif
+
+<div class="kartu-kertas{{ $blanko ? ' kartu-blanko' : '' }}">
+    @include('disposisi._kartu', ['d' => $d, 'instansi' => $instansi, 'logo' => $logo, 'blanko' => $blanko])
 </div>
+
+{{-- Handler cetak dipasang dari berkas sendiri: CSP halaman ini hanya
+     mengizinkan script dari origin sendiri, jadi onclick sebaris diblokir. --}}
+<script src="{{ asset('js/cetak.js') }}" defer></script>
 </body>
 </html>

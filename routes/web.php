@@ -10,6 +10,7 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PasswordWajibController;
+use App\Http\Controllers\PengaturanCetakController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ProfileController;
@@ -49,6 +50,7 @@ Route::middleware('auth')->group(function () {
     | Register & tindak lanjut surat masuk
     */
     Route::get('register', [DisposisiController::class, 'index'])->name('register.index');
+    Route::get('register/kalibrasi', [DisposisiController::class, 'kalibrasi'])->name('register.kalibrasi');
     Route::get('register/cetak/pdf', [DisposisiController::class, 'cetak'])->name('register.cetak');
     Route::get('register/{disposisi}/kartu', [DisposisiController::class, 'kartu'])
         ->whereNumber('disposisi')->name('register.kartu');
@@ -90,6 +92,16 @@ Route::middleware('auth')->group(function () {
     Route::get('notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
     Route::get('notifikasi/{id}', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
     Route::post('notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
+
+    /*
+    | Posisi cetak isian blanko: Administrator dan staf (Super TU) boleh
+    | menyetelnya sendiri karena keduanya mencetak kartu, tanpa membuka
+    | pengaturan identitas instansi yang tetap khusus Administrator.
+    */
+    Route::middleware('role:admin,super')->group(function () {
+        Route::get('pengaturan/cetak', [PengaturanCetakController::class, 'edit'])->name('pengaturan.cetak.edit');
+        Route::put('pengaturan/cetak', [PengaturanCetakController::class, 'update'])->name('pengaturan.cetak.update');
+    });
 
     /*
     | Data master & log aktivitas (administrator)

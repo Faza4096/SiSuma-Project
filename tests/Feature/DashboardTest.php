@@ -106,7 +106,9 @@ class DashboardTest extends TestCase
             ->assertDontSee('Kelola pengguna')
             ->assertDontSee('Pengguna uji ditambahkan')
             ->assertDontSee(route('pengguna.index'))
-            ->assertDontSee(route('pengaturan.edit'));
+            // Staf tetap boleh membuka Posisi Cetak, jadi yang dicek tautan persisnya.
+            ->assertDontSee('href="'.route('pengaturan.edit').'"', false)
+            ->assertSee('href="'.route('pengaturan.cetak.edit').'"', false);
     }
 
     public function test_dashboard_tidak_menjalankan_query_berlebihan(): void

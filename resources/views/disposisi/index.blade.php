@@ -87,10 +87,28 @@
                    onclick="document.querySelectorAll('.pilih-register').forEach(c => c.checked = this.checked)">
             Pilih semua di halaman ini
         </label>
-        <button class="gov-btn-outline !px-3 !py-1.5 text-xs">
-            <x-icon name="download" class="h-4 w-4" /> Unduh PDF terpilih
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="cetak-mode" name="blanko" aria-label="Mode cetak" class="gov-input !py-1.5 !text-xs">
+                <option value="0">Kartu lengkap</option>
+                <option value="1">Isian blanko (form instansi)</option>
+            </select>
+            <button class="gov-btn-outline !px-3 !py-1.5 text-xs">
+                <x-icon name="download" class="h-4 w-4" /> Unduh PDF terpilih
+            </button>
+        </div>
     </form>
+
+    @if ($instansi->blankoGeserX() == 0.0 && $instansi->blankoGeserY() == 0.0)
+        <div class="mb-3 flex items-start gap-2 border border-gold-200 bg-gold-50 px-4 py-2.5 text-xs leading-relaxed text-gold-800">
+            <x-icon name="alert" class="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+                Posisi isian belum disetel (geseran 0 mm). Cetak 1 lembar uji di
+                <a href="{{ route('register.kalibrasi') }}" target="_blank" class="font-semibold underline">halaman uji kalibrasi</a>,
+                lalu atur selisihnya di
+                <a href="{{ route('pengaturan.cetak.edit') }}" class="font-semibold underline">Posisi Cetak</a>.
+            </p>
+        </div>
+    @endif
 
     <div class="space-y-4">
         @forelse ($items as $d)
@@ -121,6 +139,12 @@
                         @can('unduhKartu', $d)
                             <a href="{{ route('register.pdf', $d) }}" class="gov-btn-outline !px-3 !py-1.5 text-xs">
                                 <x-icon name="download" class="h-4 w-4" /> PDF
+                            </a>
+                            <a href="{{ route('register.kartu', ['disposisi' => $d, 'blanko' => 1]) }}"
+                               target="_blank"
+                               title="Cetak isian saja di atas form register instansi yang sudah tercetak"
+                               class="gov-btn-outline whitespace-nowrap !px-3 !py-1.5 text-xs">
+                                <x-icon name="print" class="h-4 w-4" /> Isian
                             </a>
                         @endcan
                     </div>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Disposisi;
+use App\Models\PengaturanInstansi;
 use App\Models\User;
 use App\Notifications\DisposisiBaru;
 use App\Services\KartuDisposisiService;
@@ -141,6 +142,88 @@ class AccDisposisiTest extends TestCase
             : $response->getContent();
 
         $this->assertStringStartsWith('%PDF', $isi);
+    }
+
+    public function test_cetak_massal_mode_isian_blanko_menghasilkan_pdf_isian(): void
+    {
+        $super = User::factory()->super()->create();
+        $unit = $this->unit();
+
+        $satu = $this->disposisi($this->suratMasuk($super), $super, [$unit]);
+        $dua = $this->disposisi($this->suratMasuk($super), $super, [$unit]);
+
+        $response = $this->actingAs($super)->get(route('register.cetak', [
+            'ids' => [$satu->id, $dua->id],
+            'blanko' => 1,
+        ]));
+
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        $nama = $response->headers->get('content-disposition');
+        $this->assertStringContainsString('Isian Blanko', $nama, 'Berkas cetak massal blanko harus ditandai isian blanko.');
+    }
+
+    public function test_daftar_register_menyediakan_akses_cetak_isian_dan_opsi_blanko(): void
+    {
+        $super = User::factory()->super()->create();
+        $disposisi = $this->disposisi($this->suratMasuk($super), $super, [$this->unit()]);
+
+        $this->actingAs($super)->get(route('register.index'))
+            ->assertOk()
+            ->assertSee(route('register.kartu', ['disposisi' => $disposisi, 'blanko' => 1]), false)
+            ->assertSee('Isian blanko (form instansi)')
+            ->assertSee('name="blanko"', false);
+    }
+
+    public function test_peringatan_kalibrasi_hilang_setelah_geseran_disetel(): void
+    {
+        PengaturanInstansi::current()->update(['blanko_geser_x' => 3, 'blanko_geser_y' => -1]);
+
+        $super = User::factory()->super()->create();
+
+        $this->actingAs($super)->get(route('register.index'))
+            ->assertOk()
+            ->assertDontSee('Posisi isian belum disetel');
+    }
+
+    public function test_halaman_uji_kalibrasi_menampilkan_penggaris_mm(): void
+    {
+        PengaturanInstansi::current()->update(['blanko_geser_x' => 2, 'blanko_geser_y' => 3]);
+
+        $this->actingAs(User::factory()->super()->create())
+            ->get(route('register.kalibrasi'))
+            ->assertOk()
+            ->assertSee('Uji Kalibrasi')
+            ->assertSee('145 × 195 mm')
+            ->assertSee('X 2 mm · Y 3 mm');
+    }
+
+    /**
+     * Tombol Cetak tidak boleh memakai onclick sebaris: CSP aplikasi hanya
+     * mengizinkan script dari origin sendiri, sehingga handler sebaris diblokir
+     * peramban dan tombol tidak bereaksi sama sekali. Handler dipasang dari
+     * public/js/cetak.js lewat atribut data-cetak.
+     */
+    public function test_tombol_cetak_kartu_dan_kalibrasi_memakai_handler_csp_safe(): void
+    {
+        $super = User::factory()->super()->create();
+        $disposisi = $this->disposisi($this->suratMasuk($super), $super, [$this->unit()]);
+
+        $this->assertFileExists(public_path('js/cetak.js'));
+
+        $halaman = [
+            'kartu lengkap' => route('register.kartu', $disposisi),
+            'isian blanko' => route('register.kartu', ['disposisi' => $disposisi, 'blanko' => 1]),
+            'uji kalibrasi' => route('register.kalibrasi'),
+        ];
+
+        foreach ($halaman as $nama => $url) {
+            $html = $this->actingAs($super)->get($url)->assertOk()->getContent();
+
+            $this->assertStringContainsString('data-cetak', $html, 'Tombol cetak tidak memakai handler pada '.$nama.'.');
+            $this->assertStringContainsString(asset('js/cetak.js'), $html, 'Handler cetak tidak dimuat pada '.$nama.'.');
+            $this->assertStringNotContainsString('onclick="window.print()"', $html, 'Cetak sebaris diblokir CSP pada '.$nama.'.');
+        }
     }
 
     public function test_notifikasi_register_melampirkan_pdf_kartu(): void

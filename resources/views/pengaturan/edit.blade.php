@@ -77,7 +77,8 @@
 
             <div class="gov-card p-5 text-[11.5px] leading-relaxed text-slate-500">
                 Dipakai pada kop kartu register, sidebar, footer, halaman masuk, dan judul PDF laporan. Pratinjau kartu ada di
-                <a href="{{ route('register.index') }}" class="gov-link">menu Register</a>.
+                <a href="{{ route('register.index') }}" class="gov-link">menu Register</a>. Posisi isian saat mencetak
+                mode blanko diatur di <a href="{{ route('pengaturan.cetak.edit') }}" class="gov-link">Posisi Cetak</a>.
             </div>
         </div>
     </form>
