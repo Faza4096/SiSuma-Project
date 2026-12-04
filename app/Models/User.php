@@ -127,6 +127,12 @@ class User extends Authenticatable
         return $this->hasMany(SuratMasuk::class, 'dicatat_oleh');
     }
 
+    /** Register yang dibuat pengguna ini; barisnya menahan penghapusan akun. */
+    public function disposisiDibuat()
+    {
+        return $this->hasMany(Disposisi::class, 'dibuat_oleh');
+    }
+
     /** Penerima notifikasi register baru: Administrator dan Super TU. */
     public function scopePemberiDisposisi($query)
     {

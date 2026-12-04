@@ -21,6 +21,40 @@ class PerbaikanAuditTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_pengguna_pembuat_register_dinonaktifkan_tanpa_error_500(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $pembuat = User::factory()->admin()->create();
+
+        $surat = $this->suratMasuk($pembuat);
+        $this->disposisi($surat, $pembuat, [$this->unit('UMPEG')]);
+
+        $this->actingAs($admin)
+            ->delete(route('pengguna.destroy', $pembuat))
+            ->assertRedirect()
+            ->assertSessionHas('ok');
+
+        $this->assertDatabaseHas('users', ['id' => $pembuat->id, 'aktif' => false]);
+        $this->assertDatabaseHas('disposisi', ['dibuat_oleh' => $pembuat->id]);
+    }
+
+    public function test_register_yang_sudah_dibatalkan_tetap_menahan_penghapusan_akun(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $pembuat = User::factory()->admin()->create();
+
+        $surat = $this->suratMasuk($pembuat);
+        $disposisi = $this->disposisi($surat, $pembuat, [$this->unit('UMPEG')]);
+        $disposisi->delete();
+
+        // Baris disposisi soft delete masih memiliki foreign key ke users.
+        $this->actingAs($admin)
+            ->delete(route('pengguna.destroy', $pembuat))
+            ->assertSessionHas('ok');
+
+        $this->assertDatabaseHas('users', ['id' => $pembuat->id, 'aktif' => false]);
+    }
+
     public function test_status_diarsipkan_tidak_mundur_saat_tindak_lanjut_diubah(): void
     {
         $super = User::factory()->super()->create();

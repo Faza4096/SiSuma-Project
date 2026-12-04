@@ -49,6 +49,18 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                    <input type="hidden" name="aktif" value="0">
+                    <label class="flex items-start gap-2.5 text-sm text-slate-700" for="aktif">
+                        <input id="aktif" type="checkbox" name="aktif" value="1"
+                               @checked(old('aktif', $item->exists ? $item->aktif : true))
+                               class="mt-0.5 h-4 w-4 rounded border-slate-300 text-gov-700 focus:ring-gov-500">
+                        <span>
+                            <span class="font-semibold">Akun aktif</span>
+                            <span class="mt-0.5 block text-xs text-slate-500">Akun nonaktif tidak dapat masuk dan sesinya langsung diputus.</span>
+                        </span>
+                    </label>
+                </div>
                 <div class="sm:col-span-2">
                     <label class="gov-label" for="password">{{ $item->exists ? 'Kata Sandi Baru' : 'Kata Sandi' }}</label>
                     <input id="password" type="password" name="password" autocomplete="new-password" class="gov-input"
@@ -65,7 +77,7 @@
                     <li><span class="font-semibold text-slate-700">Super TU</span>: mencatat surat masuk, mengisi register, meneruskan ke unit kerja, mengarsipkan, dan menyusun laporan.</li>
                 </ul>
                 <p class="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500">
-                    Sistem ini hanya mencatat surat masuk. Surat keluar tidak dikelola.
+                    Akun yang memiliki riwayat surat atau register tidak dihapus, melainkan dinonaktifkan.
                 </p>
             </div>
         </div>

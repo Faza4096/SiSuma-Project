@@ -1,7 +1,7 @@
 @extends('layouts.sisurat')
 
 @section('judul', $item->exists ? 'Ubah Instansi' : 'Tambah Instansi')
-@section('subjudul', 'Instansi dipakai sebagai pengirim surat masuk dan tujuan surat keluar.')
+@section('subjudul', 'Instansi dipakai sebagai pengirim surat masuk pada agenda dan laporan.')
 
 @section('aksi')
     <a href="{{ route('instansi.index') }}" class="gov-btn-outline">Kembali</a>

@@ -28,6 +28,10 @@
             'admin' => ['Administrator', 'tone-info'],
             'super' => ['Super TU', 'tone-done'],
         ],
+        'akun' => [
+            'aktif' => ['Aktif', 'tone-done'],
+            'nonaktif' => ['Nonaktif', 'tone-muted'],
+        ],
     ];
 
     [$label, $kelas] = $peta[$type][$value] ?? [\Illuminate\Support\Str::headline($value ?: '-'), 'tone-muted'];

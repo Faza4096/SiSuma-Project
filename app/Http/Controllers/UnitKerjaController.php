@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LogAktivitas;
+use App\Models\Penomoran;
 use App\Models\UnitKerja;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -56,6 +57,16 @@ class UnitKerjaController extends Controller
     {
         if ($unitKerja->pengguna()->exists()) {
             return back()->with('err', 'Unit kerja masih dipakai pengguna, tidak dapat dihapus.');
+        }
+
+        // Register yang sudah diteruskan dan riwayat penomoran menahan penghapusan
+        // (foreign key tanpa onDelete); tanpa pemeriksaan ini penghapusan gagal 500.
+        if ($unitKerja->tujuanDisposisi()->exists()) {
+            return back()->with('err', 'Unit kerja masih menjadi tujuan register surat, tidak dapat dihapus.');
+        }
+
+        if (Penomoran::where('unit_id', $unitKerja->id)->exists()) {
+            return back()->with('err', 'Unit kerja memiliki riwayat penomoran surat, tidak dapat dihapus.');
         }
 
         $nama = $unitKerja->nama;

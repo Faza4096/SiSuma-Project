@@ -1,7 +1,7 @@
 @extends('layouts.sisurat')
 
 @section('judul', $item->exists ? 'Ubah Unit Kerja' : 'Tambah Unit Kerja')
-@section('subjudul', 'Kode unit dipakai pada penomoran surat keluar, contoh 400.7/868-TU.')
+@section('subjudul', 'Kode unit dipakai pada penomoran agenda surat masuk dan penerusan register.')
 
 @section('aksi')
     <a href="{{ route('unit-kerja.index') }}" class="gov-btn-outline">Kembali</a>

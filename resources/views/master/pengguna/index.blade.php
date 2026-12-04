@@ -44,6 +44,7 @@
                         <th class="gov-th">Email</th>
                         <th class="gov-th">Peran</th>
                         <th class="gov-th">Unit Kerja</th>
+                        <th class="gov-th w-[104px]">Status</th>
                         <th class="gov-th text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -57,6 +58,9 @@
                             <td class="gov-td text-xs text-slate-600">{{ $item->email }}</td>
                             <td class="gov-td"><x-badge :value="$item->role?->nama" type="role" /></td>
                             <td class="gov-td text-xs text-slate-600">{{ $item->unit?->nama ?? '-' }}</td>
+                            <td class="gov-td">
+                                <x-badge :value="$item->aktif ? 'aktif' : 'nonaktif'" type="akun" />
+                            </td>
                             <td class="gov-td">
                                 <div class="flex items-center justify-end gap-1.5">
                                     <a href="{{ route('pengguna.edit', $item) }}" class="rounded-md p-1.5 text-slate-500 hover:bg-gov-50 hover:text-gov-700" title="Ubah">
@@ -72,7 +76,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-4 py-12 text-center text-sm text-slate-500">Belum ada pengguna.</td></tr>
+                        <tr><td colspan="6" class="px-4 py-12 text-center text-sm text-slate-500">Belum ada pengguna.</td></tr>
                     @endforelse
                 </tbody>
             </table>

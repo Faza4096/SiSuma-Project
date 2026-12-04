@@ -52,7 +52,9 @@ class InstansiController extends Controller
 
     public function destroy(Instansi $instansi)
     {
-        if ($instansi->suratMasuk()->exists()) {
+        // Surat di arsip terhapus tetap mereferensikan instansi (foreign key tanpa
+        // onDelete), jadi pemeriksaan mencakup surat yang sudah di-soft delete.
+        if ($instansi->suratMasuk()->withTrashed()->exists()) {
             return back()->with('err', 'Instansi masih terkait surat, tidak dapat dihapus.');
         }
 
