@@ -208,6 +208,27 @@
         border-bottom: 1px solid theme('colors.gold.400');
     }
 
+    /* Panel akrilik di atas foto: tanpa dukungan backdrop-filter latar foto tetap
+       tajam, jadi panel diberi dasar hijau gelap agar teks putih tetap terbaca.
+       Di peramban yang mendukung blur, latar berganti ke putih tembus pandang. */
+    .gov-panel-glass {
+        background-color: rgba(8, 37, 34, 0.78);
+    }
+
+    .gov-panel-glass > * {
+        background-color: rgba(255, 255, 255, 0.06);
+    }
+
+    @supports ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+        .gov-panel-glass {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .gov-panel-glass > * {
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+    }
+
     .gov-page-title {
         @apply font-display text-[26px] font-bold leading-tight tracking-[-0.025em] text-gov-900;
     }

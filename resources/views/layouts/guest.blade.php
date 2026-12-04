@@ -22,7 +22,7 @@
 <div class="flex min-h-screen flex-col lg:flex-row">
 
     {{-- Latar foto kantor dengan lapisan navy agar teks putih tetap terbaca. --}}
-    <section class="relative flex min-h-[320px] flex-col justify-between overflow-hidden bg-gov-900 px-7 py-9 text-gov-100 sm:px-8 lg:min-h-0 lg:w-[46%] lg:px-12 lg:py-14"
+    <section class="relative flex flex-col justify-between overflow-hidden bg-gov-900 px-7 py-8 lg:w-[46%] lg:px-12 lg:py-14"
              style="background-image: linear-gradient(180deg, rgba(8, 37, 34, 0.74), rgba(8, 37, 34, 0.90)), url('{{ asset('img/login-latar.webp') }}'); background-size: cover; background-position: center;">
 
         <div class="relative">
@@ -34,31 +34,38 @@
                 </div>
             </div>
 
-            <div class="gov-rule-light mt-4 max-w-sm lg:mt-5" aria-hidden="true"></div>
+            <div class="gov-rule-light mt-4 max-w-sm" aria-hidden="true"></div>
         </div>
 
-        <div class="relative my-auto max-w-lg pt-6">
-            <h1 class="font-display text-[26px] font-bold leading-[1.2] tracking-[-0.03em] text-white sm:text-3xl lg:text-[2.35rem]">
-                Register Surat Masuk<br><span class="text-gold-300">Tata Naskah Dinas Elektronik</span>
-            </h1>
-            <p class="mt-4 hidden text-sm leading-relaxed text-gov-100/80 lg:block">
-                Pencatatan surat masuk, buku register, tindak lanjut, serta arsip dalam satu aplikasi.
-            </p>
+        <div class="relative my-auto max-w-lg pt-8 lg:pt-6">
+            <h1 class="font-display text-[34px] font-bold leading-[0.95] tracking-[-0.035em] text-white sm:text-[40px] lg:text-[46px]">SiSuma</h1>
+
+            <div class="mt-6 h-[3px] w-16 bg-gold-400" aria-hidden="true"></div>
+
+            <div class="mt-4 max-w-md text-[18px] leading-relaxed">
+                <p class="font-medium text-white">Register Surat Masuk</p>
+                <p class="text-gold-300">Tata Naskah Dinas Elektronik</p>
+                <p class="mt-5 hidden text-gov-100/70 lg:block">
+                    Pencatatan surat masuk, buku register, tindak lanjut, serta arsip dalam satu aplikasi.
+                </p>
+            </div>
         </div>
 
         <div class="relative mt-10 hidden lg:block">
             <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-gold-300/80">Layanan</p>
-            <ul class="mt-3 grid gap-px overflow-hidden border-y border-white/10 bg-white/10 text-sm text-gov-100/85 sm:grid-cols-2">
-                <li class="flex items-start gap-2.5 bg-gov-950 px-4 py-3">
+            {{-- Panel akrilik: blur + latar tembus pandang (.gov-panel-glass), dengan
+                 hairline tipis sebagai pemisah antar butir. --}}
+            <ul class="gov-panel-glass mt-3 grid gap-px overflow-hidden rounded-lg border border-white/25 text-sm text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl backdrop-saturate-150 xl:grid-cols-2">
+                <li class="flex items-start gap-2.5 px-4 py-3">
                     <x-icon name="mail-in" class="mt-0.5 h-4 w-4 shrink-0 text-gold-300" /> Nomor agenda otomatis per tahun
                 </li>
-                <li class="flex items-start gap-2.5 bg-gov-950 px-4 py-3">
+                <li class="flex items-start gap-2.5 px-4 py-3">
                     <x-icon name="print" class="mt-0.5 h-4 w-4 shrink-0 text-gold-300" /> Kartu register siap cetak
                 </li>
-                <li class="flex items-start gap-2.5 bg-gov-950 px-4 py-3">
+                <li class="flex items-start gap-2.5 px-4 py-3">
                     <x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-gold-300" /> Pelacakan status tindak lanjut
                 </li>
-                <li class="flex items-start gap-2.5 bg-gov-950 px-4 py-3">
+                <li class="flex items-start gap-2.5 px-4 py-3">
                     <x-icon name="document" class="mt-0.5 h-4 w-4 shrink-0 text-gold-300" /> Arsip scan surat terpusat
                 </li>
             </ul>
