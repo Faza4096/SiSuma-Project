@@ -69,7 +69,7 @@
             </span>
         @endforeach
         <span class="inline-flex items-center gap-2 rounded-full bg-gov-900 px-3 py-1.5 text-xs font-semibold text-white">
-            Total {{ $data->count() }} surat
+            Total {{ $data->total() }} surat
         </span>
     </div>
 
@@ -121,5 +121,9 @@
                 </tbody>
             </table>
         </div>
+
+        @if ($data->hasPages())
+            <div class="border-t border-slate-100 px-5 py-3">{{ $data->links() }}</div>
+        @endif
     </div>
 @endsection

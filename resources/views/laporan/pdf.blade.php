@@ -32,7 +32,8 @@
 
 @if (!isset($pdf) || !$pdf)
     <div class="toolbar no-print">
-        <button onclick="window.print()">Cetak / Simpan sebagai PDF</button>
+        <button type="button" data-cetak>Cetak / Simpan sebagai PDF</button>
+        <script src="{{ asset('js/cetak.js') }}" defer></script>
     </div>
 @endif
 

@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class PelaporanTest extends TestCase
 {
-    use RefreshDatabase, BuatData;
+    use BuatData, RefreshDatabase;
 
     public function test_laporan_surat_dapat_difilter(): void
     {
@@ -24,19 +24,23 @@ class PelaporanTest extends TestCase
             ->assertDontSee($lain->perihal);
     }
 
-    public function test_ekspor_excel_menghasilkan_csv(): void
+    public function test_ekspor_excel_menghasilkan_berkas_xlsx(): void
     {
         $super = User::factory()->super()->create();
-        $surat = $this->suratMasuk($super);
+        $this->suratMasuk($super);
 
         $response = $this->actingAs($super)->get(route('laporan.ekspor', ['jenis' => 'masuk']));
 
         $response->assertOk();
-        $this->assertStringContainsString('text/csv', $response->headers->get('content-type'));
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $response->headers->get('content-type'),
+        );
+        $this->assertStringContainsString('.xlsx', $response->headers->get('content-disposition'));
 
-        $isi = $response->streamedContent();
-        $this->assertStringContainsString($surat->no_agenda, $isi);
-        $this->assertStringContainsString('No. Agenda', $isi);
+        $isi = $response->getContent();
+        $this->assertStringStartsWith("PK\x03\x04", $isi);
+        $this->assertGreaterThan(1000, strlen($isi));
     }
 
     public function test_ekspor_pdf_menghasilkan_berkas_pdf(): void

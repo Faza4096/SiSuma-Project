@@ -2,22 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DisposisiTujuan;
 use App\Models\Instansi;
 use App\Models\Klasifikasi;
 use App\Models\SuratMasuk;
+use App\Models\UnitKerja;
+use App\Services\ExcelService;
 use App\Services\PdfService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Str;
 
 class LaporanController extends Controller
 {
     /** Laporan arsip surat masuk + filter tanggal/instansi/klasifikasi. */
     public function index(Request $request)
     {
-        [$data, $ringkasan] = $this->susun($request);
+        $q = $this->susun($request);
+
+        // Ringkasan dihitung dari seluruh hasil filter, bukan hanya halaman ini.
+        $ringkasan = (clone $q)->reorder()
+            ->selectRaw('status, count(*) as jumlah')
+            ->groupBy('status')->pluck('jumlah', 'status');
 
         return view('laporan.index', [
-            'data' => $data,
+            'data' => $q->latest('tgl_diterima')->paginate(20)->withQueryString(),
             'ringkasan' => $ringkasan,
             'instansi' => Instansi::orderBy('nama')->get(),
             'klasifikasi' => Klasifikasi::orderBy('kode')->get(),
@@ -27,7 +36,7 @@ class LaporanController extends Controller
     /** Laporan tindak lanjut register (termasuk bukti). */
     public function tindakLanjut(Request $request)
     {
-        $q = \App\Models\DisposisiTujuan::with([
+        $q = DisposisiTujuan::with([
             'unit', 'penyelesai', 'disposisi.suratMasuk.instansi', 'disposisi.pembuat',
         ])
             // Abaikan baris milik register yang sudah dibatalkan (soft delete).
@@ -48,83 +57,92 @@ class LaporanController extends Controller
         return view('laporan.tindak-lanjut', [
             'data' => $q->paginate(20)->withQueryString(),
             'units' => $operator
-                ? \App\Models\UnitKerja::orderBy('nama')->get()
-                : \App\Models\UnitKerja::whereKey($request->user()->unit_id)->get(),
+                ? UnitKerja::orderBy('nama')->get()
+                : UnitKerja::whereKey($request->user()->unit_id)->get(),
             'ringkasan' => $ringkasan,
         ]);
     }
 
-    /** Ekspor Excel (CSV UTF-8, pemisah titik koma agar langsung rapi di Excel). */
-    public function ekspor(Request $request): StreamedResponse
+    /** Ekspor Excel (.xlsx) dengan tabel bergaya sesuai filter aktif. */
+    public function ekspor(Request $request)
     {
-        [$data] = $this->susun($request);
-        $nama = 'laporan-surat-masuk-' . now()->format('Ymd-His') . '.csv';
+        $data = $this->susun($request)->latest('tgl_diterima')->get();
 
-        return response()->streamDownload(function () use ($data) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
+        $meta = ['Jumlah data: '.$data->count().' surat'];
 
-            $tulis = fn (array $baris) => fputcsv($out, array_map($this->selCsv(...), $baris), ';');
+        if ($request->query('dari') || $request->query('sampai')) {
+            $meta[] = 'Periode: '.($request->query('dari') ?: '…').' s.d. '.($request->query('sampai') ?: '…');
+        }
 
-            $tulis(['No. Agenda', 'No. Surat', 'Tanggal Surat', 'Tanggal Diterima', 'Pengirim', 'Klasifikasi', 'Perihal', 'Sifat', 'Status']);
-            foreach ($data as $s) {
-                $tulis([
-                    $s->no_agenda, $s->no_surat,
-                    $s->tgl_surat?->format('d/m/Y'), $s->tgl_diterima?->format('d/m/Y'),
-                    $s->instansi?->nama, $s->klasifikasi?->kode, $s->perihal,
-                    SuratMasuk::STATUS[$s->status] ?? $s->status,
-                    $s->sifat,
-                ]);
-            }
+        $ringkasan = $data->groupBy('status')->map->count()
+            ->map(fn (int $jumlah, string $status) => (SuratMasuk::STATUS[$status] ?? Str::headline($status)).': '.$jumlah);
 
-            fclose($out);
-        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
+        if ($ringkasan->isNotEmpty()) {
+            $meta[] = $ringkasan->implode(' · ');
+        }
 
-    /**
-     * Cegah CSV/formula injection: sel yang diawali pemicu formula Excel/Calc
-     * diberi awalan kutip tunggal agar dibaca sebagai teks biasa.
-     */
-    private function selCsv(mixed $nilai): string
-    {
-        $teks = (string) ($nilai ?? '');
+        $kolom = [
+            ['label' => 'No', 'lebar' => 6, 'rata' => 'tengah'],
+            ['label' => 'No. Agenda', 'lebar' => 20],
+            ['label' => 'No. Surat', 'lebar' => 20],
+            ['label' => 'Tanggal Surat', 'lebar' => 14, 'rata' => 'tengah'],
+            ['label' => 'Tanggal Diterima', 'lebar' => 15, 'rata' => 'tengah'],
+            ['label' => 'Pengirim', 'lebar' => 32],
+            ['label' => 'Klasifikasi', 'lebar' => 12, 'rata' => 'tengah'],
+            ['label' => 'Perihal', 'lebar' => 55],
+            ['label' => 'Sifat', 'lebar' => 12, 'rata' => 'tengah'],
+            ['label' => 'Status', 'lebar' => 16, 'rata' => 'tengah'],
+        ];
 
-        return $teks !== '' && str_contains("=+-@\t\r", $teks[0])
-            ? "'" . $teks
-            : $teks;
+        $baris = $data->values()->map(fn (SuratMasuk $s, int $i) => [
+            $i + 1,
+            $s->no_agenda,
+            $s->no_surat,
+            $s->tgl_surat?->format('d/m/Y') ?? '-',
+            $s->tgl_diterima?->format('d/m/Y') ?? '-',
+            $s->instansi?->nama ?? '-',
+            $s->klasifikasi?->kode ?? '-',
+            $s->perihal,
+            Str::headline((string) $s->sifat),
+            SuratMasuk::STATUS[$s->status] ?? Str::headline((string) $s->status),
+        ])->all();
+
+        return ExcelService::unduh(
+            'laporan-surat-masuk-'.now()->format('Ymd-His').'.xlsx',
+            'LAPORAN SURAT MASUK',
+            $meta,
+            $kolom,
+            $baris,
+            'Laporan Surat Masuk',
+        );
     }
 
     /** Ekspor PDF (dompdf bila tersedia, selain itu halaman siap cetak). */
     public function pdf(Request $request)
     {
-        [$data, $ringkasan] = $this->susun($request);
+        $data = $this->susun($request)->latest('tgl_diterima')->get();
         $html = view('laporan.pdf', [
             'data' => $data,
-            'ringkasan' => $ringkasan,
+            'ringkasan' => $data->groupBy('status')->map->count(),
             'filter' => $request->only(['dari', 'sampai', 'instansi_id', 'klasifikasi_id', 'status']),
             'pdf' => PdfService::tersedia(),
         ])->render();
 
         if (PdfService::tersedia()) {
-            return PdfService::unduh($html, 'laporan-surat-masuk-' . now()->format('Ymd-His') . '.pdf');
+            return PdfService::unduh($html, 'laporan-surat-masuk-'.now()->format('Ymd-His').'.pdf');
         }
 
         return response($html)->header('Content-Type', 'text/html; charset=UTF-8');
     }
 
-    /** @return array{0: \Illuminate\Support\Collection, 1: \Illuminate\Support\Collection} */
-    private function susun(Request $request): array
+    /** Query laporan sesuai filter; pemanggil yang menentukan paginasi atau get(). */
+    private function susun(Request $request): Builder
     {
-        $q = SuratMasuk::with('instansi', 'klasifikasi')->terlihatOleh($request->user())
+        return SuratMasuk::with('instansi', 'klasifikasi')->terlihatOleh($request->user())
             ->when($request->query('dari'), fn ($x, $v) => $x->whereDate('tgl_diterima', '>=', $v))
             ->when($request->query('sampai'), fn ($x, $v) => $x->whereDate('tgl_diterima', '<=', $v))
             ->when($request->query('instansi_id'), fn ($x, $v) => $x->where('instansi_id', $v))
             ->when($request->query('klasifikasi_id'), fn ($x, $v) => $x->where('klasifikasi_id', $v))
             ->when($request->query('status'), fn ($x, $v) => $x->where('status', $v));
-
-        $data = $q->latest('tgl_diterima')->get();
-        $ringkasan = $data->groupBy('status')->map->count();
-
-        return [$data, $ringkasan];
     }
 }
