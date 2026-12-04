@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Pengingat disposisi setiap pagi pada hari kerja.
 Schedule::command('disposisi:ingatkan')->dailyAt('07:30')->weekdays();
+
+// Cadangan basis data + storage/app setiap dini hari; rotasi diatur perintahnya.
+Schedule::command('sisuma:cadangkan')->dailyAt('01:00')->withoutOverlapping();
