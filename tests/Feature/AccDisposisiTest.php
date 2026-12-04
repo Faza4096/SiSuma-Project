@@ -175,6 +175,96 @@ class AccDisposisiTest extends TestCase
             ->assertSee('name="blanko"', false);
     }
 
+    public function test_cetak_massal_cakupan_semua_mengikuti_filter_aktif(): void
+    {
+        $super = User::factory()->super()->create();
+        $seksiA = $this->unit('Seksi A');
+        $seksiB = $this->unit('Seksi B');
+
+        $this->disposisi($this->suratMasuk($super), $super, [$seksiA]);
+        $this->disposisi($this->suratMasuk($super), $super, [$seksiA, $seksiB]);
+        $this->disposisi($this->suratMasuk($super), $super, [$seksiB]);
+
+        $response = $this->actingAs($super)->get(route('register.cetak', [
+            'cakupan' => 'semua',
+            'unit' => $seksiA->id,
+            'blanko' => 1,
+        ]));
+
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('2 kartu', $response->headers->get('content-disposition'));
+    }
+
+    public function test_cetak_massal_cakupan_semua_tanpa_hasil_meminta_filter_lain(): void
+    {
+        $super = User::factory()->super()->create();
+        $this->disposisi($this->suratMasuk($super), $super, [$this->unit()]);
+
+        $this->actingAs($super)
+            ->from(route('register.index'))
+            ->get(route('register.cetak', ['cakupan' => 'semua', 'cari' => 'tidak-ada-hasil-xyz']))
+            ->assertRedirect(route('register.index'))
+            ->assertSessionHasErrors('cakupan');
+    }
+
+    public function test_cakupan_semua_dinonaktifkan_saat_hasil_filter_melebihi_batas(): void
+    {
+        $super = User::factory()->super()->create();
+        $unit = $this->unit();
+
+        for ($i = 0; $i < 51; $i++) {
+            $this->disposisi($this->suratMasuk($super), $super, [$unit]);
+        }
+
+        $this->actingAs($super)->get(route('register.index'))
+            ->assertOk()
+            ->assertSee('value="semua" disabled', false)
+            ->assertSee('Semua hasil filter (51 kartu)');
+    }
+
+    public function test_cakupan_semua_tetap_bisa_dipilih_saat_di_bawah_batas(): void
+    {
+        $super = User::factory()->super()->create();
+        $this->disposisi($this->suratMasuk($super), $super, [$this->unit()]);
+
+        $html = $this->actingAs($super)->get(route('register.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Semua hasil filter (1 kartu)', $html);
+        $this->assertStringContainsString('Maksimal 50 kartu per PDF', $html);
+        $this->assertStringNotContainsString('value="semua" disabled', $html);
+    }
+
+    public function test_cetak_massal_cakupan_semua_dibatasi_per_pdf(): void
+    {
+        $super = User::factory()->super()->create();
+        $unit = $this->unit();
+
+        for ($i = 0; $i < 51; $i++) {
+            $this->disposisi($this->suratMasuk($super), $super, [$unit]);
+        }
+
+        $this->actingAs($super)
+            ->from(route('register.index'))
+            ->get(route('register.cetak', ['cakupan' => 'semua', 'blanko' => 1]))
+            ->assertRedirect(route('register.index'))
+            ->assertSessionHasErrors('cakupan');
+    }
+
+    public function test_form_cetak_massal_menampilkan_penghitung_dan_peringatan_kalibrasi(): void
+    {
+        $super = User::factory()->super()->create();
+        $this->disposisi($this->suratMasuk($super), $super, [$this->unit()]);
+
+        $this->actingAs($super)->get(route('register.index'))
+            ->assertOk()
+            ->assertSee('kartu dipilih', false)
+            ->assertSee('Semua hasil filter')
+            ->assertSee('Maksimal 50 kartu per PDF')
+            ->assertSee('Halaman ini')
+            ->assertSee('Posisi isian belum disetel')
+            ->assertSee(route('register.kalibrasi'), false);
+    }
+
     public function test_peringatan_kalibrasi_hilang_setelah_geseran_disetel(): void
     {
         PengaturanInstansi::current()->update(['blanko_geser_x' => 3, 'blanko_geser_y' => -1]);

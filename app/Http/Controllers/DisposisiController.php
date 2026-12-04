@@ -23,6 +23,9 @@ use Illuminate\Validation\Rule;
 
 class DisposisiController extends Controller
 {
+    /** Batas kartu per PDF agar cetak massal tidak kehabisan memori DomPDF. */
+    private const MAKS_CETAK_MASSAL = 50;
+
     /** Buku register surat masuk beserta status tindak lanjut tiap unit. */
     public function index(Request $request)
     {
@@ -33,6 +36,7 @@ class DisposisiController extends Controller
             'units' => UnitKerja::orderBy('nama')->get(),
             'menunggu' => $this->belumDiregister($request->user()),
             'instansi' => PengaturanInstansi::current(),
+            'maksCetak' => self::MAKS_CETAK_MASSAL,
         ]);
     }
 
@@ -203,18 +207,42 @@ class DisposisiController extends Controller
         return Storage::download($disposisi->kartu_path, $disposisi->namaBerkasKartu());
     }
 
-    /** Cetak/unduh beberapa kartu sekaligus dalam satu PDF. */
+    /**
+     * Cetak/unduh beberapa kartu sekaligus dalam satu PDF. Cakupan "halaman"
+     * memakai kartu yang dicentang; cakupan "semua" mengikuti filter daftar yang
+     * sedang aktif dan dibatasi MAKS_CETAK_MASSAL kartu per berkas.
+     */
     public function cetak(Request $request)
     {
+        $cakupan = $request->input('cakupan', 'halaman');
+
         $data = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
+            'cakupan' => ['sometimes', 'in:halaman,semua'],
+            'ids' => $cakupan === 'semua' ? ['array'] : ['required', 'array', 'min:1'],
             'ids.*' => ['integer', 'exists:disposisi,id'],
             'blanko' => ['sometimes', 'boolean'],
         ]);
 
-        $items = Disposisi::with('suratMasuk', 'tujuan.unit', 'pembuat')
-            ->whereIn('id', $data['ids'])
-            ->orderBy('tgl_disposisi')->get();
+        if ($cakupan === 'semua') {
+            $query = $this->query($request);
+            $jumlah = (clone $query)->count();
+
+            if ($jumlah === 0) {
+                return back()->withErrors(['cakupan' => 'Tidak ada register yang cocok dengan filter saat ini.']);
+            }
+
+            if ($jumlah > self::MAKS_CETAK_MASSAL) {
+                return back()->withErrors(['cakupan' => 'Filter saat ini mencakup '.$jumlah
+                    .' kartu; batas satu PDF adalah '.self::MAKS_CETAK_MASSAL
+                    .' kartu. Persempit filter (mis. per unit atau kata kunci) lalu ulangi.']);
+            }
+
+            $items = $query->get();
+        } else {
+            $items = Disposisi::with('suratMasuk', 'tujuan.unit', 'pembuat')
+                ->whereIn('id', $data['ids'])
+                ->orderBy('tgl_disposisi')->get();
+        }
 
         foreach ($items as $item) {
             $this->authorize('unduhKartu', $item);
@@ -223,7 +251,8 @@ class DisposisiController extends Controller
         $blanko = (bool) ($data['blanko'] ?? false);
 
         LogAktivitas::catat('kartu.unduh.massal', $items->count().' kartu register'
-            .($blanko ? ' (isian blanko)' : ''));
+            .($blanko ? ' (isian blanko)' : '')
+            .($cakupan === 'semua' ? ' (semua hasil filter)' : ''));
 
         return app(KartuDisposisiService::class)->unduhBanyak($items, $blanko);
     }
@@ -410,6 +439,7 @@ class DisposisiController extends Controller
     /** Semua selesai → selesai; ada diproses/selesai → diproses; semua belum → didisposisi. */
     private function hitungStatusSurat(SuratMasuk $surat): string
     {
+
         $disposisiIds = $surat->disposisi()->pluck('id');
 
         if ($disposisiIds->isEmpty()) {

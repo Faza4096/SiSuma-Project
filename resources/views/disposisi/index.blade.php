@@ -84,34 +84,71 @@
     </form>
 
     <form id="cetak-massal" method="GET" action="{{ route('register.cetak') }}"
-          class="mb-3 flex flex-wrap items-center justify-between gap-2 border border-slate-200 bg-white px-4 py-2.5">
-        <label class="flex items-center gap-2 text-xs text-slate-600">
-            <input type="checkbox" class="rounded border-slate-300 text-gov-700 focus:ring-gov-500"
-                   onclick="document.querySelectorAll('.pilih-register').forEach(c => c.checked = this.checked)">
-            Pilih semua di halaman ini
-        </label>
-        <div class="flex flex-wrap items-center gap-2">
-            <select id="cetak-mode" name="blanko" aria-label="Mode cetak" class="gov-input !py-1.5 !text-xs">
-                <option value="0">Kartu lengkap</option>
-                <option value="1">Isian blanko (form instansi)</option>
-            </select>
-            <button class="gov-btn-outline !px-3 !py-1.5 text-xs">
-                <x-icon name="download" class="h-4 w-4" /> Unduh PDF terpilih
-            </button>
-        </div>
-    </form>
+          x-data="{ jumlah: 0, blanko: '0', cakupan: 'halaman', total: {{ $items->total() }} }"
+          x-on:change.document="jumlah = document.querySelectorAll('.pilih-register:checked').length"
+          class="mb-3 border border-slate-200 bg-white">
+        {{-- Filter ikut dikirim agar cakupan "semua hasil filter" sama dengan daftar yang terlihat. --}}
+        @foreach (['cari', 'unit', 'status'] as $filter)
+            @if (request($filter))
+                <input type="hidden" name="{{ $filter }}" value="{{ request($filter) }}">
+            @endif
+        @endforeach
 
-    @if ($instansi->blankoGeserX() == 0.0 && $instansi->blankoGeserY() == 0.0)
-        <div class="mb-3 flex items-start gap-2 border border-gold-200 bg-gold-50 px-4 py-2.5 text-xs leading-relaxed text-gold-800">
-            <x-icon name="alert" class="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-                Posisi isian belum disetel (geseran 0 mm). Cetak 1 lembar uji di
-                <a href="{{ route('register.kalibrasi') }}" target="_blank" class="font-semibold underline">halaman uji kalibrasi</a>,
-                lalu atur selisihnya di
-                <a href="{{ route('pengaturan.cetak.edit') }}" class="font-semibold underline">Posisi Cetak</a>.
-            </p>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <label class="flex items-center gap-2 text-xs text-slate-600">
+                <input type="checkbox" class="rounded border-slate-300 text-gov-700 focus:ring-gov-500"
+                       onclick="document.querySelectorAll('.pilih-register').forEach(c => c.checked = this.checked)">
+                Pilih semua di halaman ini
+            </label>
+            {{-- Di layar lebar kontrol mengisi sisa baris dan rata kanan, sejajar tepi form. --}}
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:grow sm:justify-end">
+                <select name="cakupan" x-model="cakupan" aria-label="Cakupan cetak"
+                        class="gov-input !py-1.5 !text-xs w-full sm:!w-auto">
+                    <option value="halaman">Halaman ini ({{ $items->count() }} kartu)</option>
+                    {{-- Cakupan semua dinonaktifkan bila hasil filter melebihi batas satu PDF,
+                         supaya pengguna tidak baru tahu setelah menekan Unduh. --}}
+                    <option value="semua" @disabled($items->total() > $maksCetak)>
+                        Semua hasil filter ({{ $items->total() }} kartu)
+                    </option>
+                </select>
+                <select id="cetak-mode" name="blanko" x-model="blanko" aria-label="Mode cetak"
+                        class="gov-input !py-1.5 !text-xs w-full sm:!w-auto">
+                    <option value="0">Kartu lengkap</option>
+                    <option value="1">Isian blanko (form instansi)</option>
+                </select>
+                {{-- Hitungan centang hanya berarti untuk cakupan halaman; pada cakupan semua
+                     jumlahnya sudah tertulis di pilihan select. Tanpa JS tetap tampil. --}}
+                <span x-show="cakupan === 'halaman'" class="shrink-0 text-xs text-slate-500" aria-live="polite">
+                    <span class="font-semibold text-slate-700" x-text="jumlah">0</span> kartu dipilih
+                </span>
+                <button x-bind:disabled="cakupan === 'semua' ? total === 0 : jumlah === 0"
+                        class="gov-btn-outline flex-1 whitespace-nowrap !px-3 !py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">
+                    <x-icon name="download" class="h-4 w-4" /> Unduh PDF
+                </button>
+            </div>
         </div>
-    @endif
+
+        {{-- Batas disebut di dekat pilihan cakupan, jadi pengguna tahu sebelum menekan Unduh. --}}
+        <p class="border-t border-slate-100 px-4 py-2 text-[11px] leading-relaxed text-slate-500">
+            Maksimal {{ $maksCetak }} kartu per PDF; "Semua hasil filter" nonaktif bila hasil
+            lebih banyak.
+        </p>
+
+        @if ($instansi->blankoGeserX() == 0.0 && $instansi->blankoGeserY() == 0.0)
+            {{-- Peringatan tidak bergantung pada Alpine: tanpa JS ia tetap tampil, dan Alpine
+                 hanya menyembunyikannya saat mode kartu lengkap dipilih. --}}
+            <div x-bind:class="blanko === '1' ? '' : 'hidden'"
+                 class="flex items-start gap-2 border-t border-gold-200 bg-gold-50 px-4 py-2.5 text-xs leading-relaxed text-gold-800">
+                <x-icon name="alert" class="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                    Posisi isian belum disetel (geseran 0 mm). Cetak 1 lembar uji di
+                    <a href="{{ route('register.kalibrasi') }}" target="_blank" class="font-semibold underline">halaman uji kalibrasi</a>,
+                    lalu atur selisihnya di
+                    <a href="{{ route('pengaturan.cetak.edit') }}" class="font-semibold underline">Posisi Cetak</a>.
+                </p>
+            </div>
+        @endif
+    </form>
 
     <div class="space-y-4">
         @forelse ($items as $d)
@@ -130,26 +167,31 @@
                             </p>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                    {{-- Di HP: lencana batas di baris sendiri, tombol aksi menyusul di bawahnya.
+                         Di layar lebar: lencana dan tombol sebaris di kanan kepala kartu.
+                         Jumlah tombol mengikuti izin (Kartu selalu ada; PDF dan Isian bila boleh unduh). --}}
+                    <div class="ml-auto flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
                         @if ($d->tgl_penyelesaian)
-                            <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset {{ $d->sudahLewatBatas() ? 'bg-red-50 text-red-700 ring-red-200' : 'bg-gold-50 text-gold-700 ring-gold-200' }}">
+                            <span class="self-start rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset {{ $d->sudahLewatBatas() ? 'bg-red-50 text-red-700 ring-red-200' : 'bg-gold-50 text-gold-700 ring-gold-200' }} sm:self-auto">
                                 Batas {{ $d->tgl_penyelesaian->translatedFormat('d M Y') }}
                             </span>
                         @endif
-                        <a href="{{ route('register.kartu', $d) }}" target="_blank" class="gov-btn-outline !px-3 !py-1.5 text-xs">
-                            <x-icon name="print" class="h-4 w-4" /> Kartu
-                        </a>
-                        @can('unduhKartu', $d)
-                            <a href="{{ route('register.pdf', $d) }}" class="gov-btn-outline !px-3 !py-1.5 text-xs">
-                                <x-icon name="download" class="h-4 w-4" /> PDF
+                        <div class="flex flex-wrap items-center gap-2 sm:contents">
+                            <a href="{{ route('register.kartu', $d) }}" target="_blank" class="gov-btn-outline whitespace-nowrap !px-3 !py-1.5 text-xs">
+                                <x-icon name="print" class="h-4 w-4" /> Kartu
                             </a>
-                            <a href="{{ route('register.kartu', ['disposisi' => $d, 'blanko' => 1]) }}"
-                               target="_blank"
-                               title="Cetak isian saja di atas form register instansi yang sudah tercetak"
-                               class="gov-btn-outline whitespace-nowrap !px-3 !py-1.5 text-xs">
-                                <x-icon name="print" class="h-4 w-4" /> Isian
-                            </a>
-                        @endcan
+                            @can('unduhKartu', $d)
+                                <a href="{{ route('register.pdf', $d) }}" class="gov-btn-outline whitespace-nowrap !px-3 !py-1.5 text-xs">
+                                    <x-icon name="download" class="h-4 w-4" /> PDF
+                                </a>
+                                <a href="{{ route('register.kartu', ['disposisi' => $d, 'blanko' => 1]) }}"
+                                   target="_blank"
+                                   title="Cetak isian saja di atas form register instansi yang sudah tercetak"
+                                   class="gov-btn-outline whitespace-nowrap !px-3 !py-1.5 text-xs">
+                                    <x-icon name="print" class="h-4 w-4" /> Isian
+                                </a>
+                            @endcan
+                        </div>
                     </div>
                 </div>
 
