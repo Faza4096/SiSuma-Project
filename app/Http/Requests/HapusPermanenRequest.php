@@ -6,8 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /**
- * Konfirmasi hapus permanen: nomor surat harus diketik persis. Dipakai untuk
- * surat masuk (nomor agenda) dan surat keluar (nomor surat).
+ * Konfirmasi hapus permanen: nomor agenda surat masuk harus diketik persis.
  */
 class HapusPermanenRequest extends FormRequest
 {
@@ -38,8 +37,8 @@ class HapusPermanenRequest extends FormRequest
                 return;
             }
 
-            $surat = $this->route('suratMasuk') ?? $this->route('suratKeluar');
-            $nomor = $surat?->no_agenda ?? $surat?->no_surat;
+            $surat = $this->route('suratMasuk');
+            $nomor = $surat?->no_agenda;
 
             if ($nomor === null || trim((string) $this->input('konfirmasi')) !== $nomor) {
                 $validator->errors()->add(
