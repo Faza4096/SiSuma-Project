@@ -16,21 +16,6 @@ use Tests\TestCase;
  */
 class KelasCssBuildTest extends TestCase
 {
-    /**
-     * Kelas yang memang tidak berasal dari Tailwind: ditulis di blok <style>
-     * halaman (kartu disposisi, kalibrasi, PDF) atau hanya dipakai sebagai
-     * pemilih JavaScript.
-     */
-    private const DIKECUALIKAN = [
-        '/^kd-/',        // kartu disposisi
-        '/^kalibrasi-/', // halaman kalibrasi
-        '/^kartu-/',     // kartu disposisi setengah folio
-        '/^pilih-/',     // kotak centang yang dipilih lewat querySelector
-        '/^kop/',        // kop surat pada PDF dan berita acara
-        '/^toolbar/',    // bilah tombol di halaman cetak
-        '/^(garis|judul|kecil|nomor|ringkas|ruang|sub-judul|ttd|ttd-wrap|data|secondary)$/',
-    ];
-
     public function test_kelas_blade_ada_di_css_hasil_build(): void
     {
         $css = $this->berkasCss();
@@ -39,17 +24,20 @@ class KelasCssBuildTest extends TestCase
             $this->markTestSkipped('CSS hasil build belum ada. Jalankan `npm run build` lebih dulu.');
         }
 
-        $kelasCss = $this->kelasCss($css);
-        $kelasBlade = $this->kelasBlade();
+        $berkas = $this->berkasBlade();
+        $kelasCss = $this->kelasDariCss((string) file_get_contents($css));
+        $kelasBlade = $this->kelasBlade($berkas);
+        $kelasInline = $this->kelasInline($berkas);
 
         $this->assertNotEmpty($kelasCss, 'CSS hasil build tidak memuat satu pun kelas.');
         $this->assertNotEmpty($kelasBlade, 'Tidak ada atribut class yang terbaca dari Blade.');
 
         $hilang = [];
 
-        foreach ($kelasBlade as $kelas => $berkas) {
-            if (! isset($kelasCss[$kelas]) && ! $this->dikecualikan($kelas)) {
-                $hilang[] = "{$kelas} ({$berkas})";
+        // Kelas yang memang ditulis inline di Blade tidak perlu ada di CSS build.
+        foreach (array_diff_key($kelasBlade, $kelasInline) as $kelas => $asal) {
+            if (! isset($kelasCss[$kelas])) {
+                $hilang[] = "{$kelas} ({$asal})";
             }
         }
 
@@ -59,7 +47,11 @@ class KelasCssBuildTest extends TestCase
             .implode("\n", $hilang));
     }
 
-    /** Berkas CSS entri dari manifest Vite, atau null bila belum dibangun. */
+    /**
+     * Berkas CSS entri dari manifest Vite, atau null bila belum dibangun.
+     * Manifest yang menunjuk berkas hilang berarti build tidak lengkap: uji gagal
+     * dengan pesan jelas, bukan dengan galat membaca berkas.
+     */
     private function berkasCss(): ?string
     {
         $manifest = public_path('build/manifest.json');
@@ -68,33 +60,30 @@ class KelasCssBuildTest extends TestCase
             return null;
         }
 
-        $entri = json_decode((string) file_get_contents($manifest), true)['resources/css/app.css'] ?? null;
+        $isi = json_decode((string) file_get_contents($manifest), true);
+        $keluaran = $isi['resources/css/app.css']['file'] ?? null;
 
-        return $entri === null ? null : public_path('build/'.$entri['file']);
+        if ($keluaran === null) {
+            $this->fail('Manifest Vite tidak memuat entri `resources/css/app.css`. Jalankan `npm run build` lebih dulu.');
+        }
+
+        $berkas = public_path('build/'.$keluaran);
+
+        if (! is_file($berkas)) {
+            $this->fail("Manifest Vite menunjuk `{$keluaran}`, tetapi berkas itu tidak ada. Build tidak lengkap: jalankan `npm run build` lebih dulu.");
+        }
+
+        return $berkas;
     }
 
     /**
-     * Kumpulkan nama kelas dari pemilih CSS. Escape Tailwind seperti `.sm\:x`
-     * atau `.w-\[10px\]` dilepas kembali agar sama dengan tulisan di Blade.
+     * Semua view Blade, sekali baca untuk kedua pemindaian di bawah.
      *
-     * @return array<string, true>
+     * @return array<string, string> path relatif => isi berkas
      */
-    private function kelasCss(string $berkas): array
+    private function berkasBlade(): array
     {
-        preg_match_all('/(?<![-\w])\.((?:\\.|[^\s,{:>}])+)/', (string) file_get_contents($berkas), $cocok);
-
-        return array_fill_keys(array_map(fn (string $kelas) => str_replace('\\', '', $kelas), $cocok[1]), true);
-    }
-
-    /**
-     * Kumpulkan kelas dari atribut class di seluruh Blade, termasuk cabang
-     * ternary di dalam ekspresi Blade seperti `{{ $ok ? 'bg-leaf-50' : '' }}`.
-     *
-     * @return array<string, string> kelas => berkas asal
-     */
-    private function kelasBlade(): array
-    {
-        $kelas = [];
+        $berkas = [];
 
         // allFiles ikut membaca view di akar folder views; pola `**/*.blade.php`
         // melewatkannya.
@@ -103,31 +92,54 @@ class KelasCssBuildTest extends TestCase
                 continue;
             }
 
-            $berkas = $satu->getPathname();
-            $isi = (string) file_get_contents($berkas);
-            $relatif = str_replace(base_path().DIRECTORY_SEPARATOR, '', $berkas);
+            $relatif = str_replace(base_path().DIRECTORY_SEPARATOR, '', $satu->getPathname());
+            $berkas[$relatif] = (string) file_get_contents($satu->getPathname());
+        }
 
+        return $berkas;
+    }
+
+    /**
+     * Kumpulkan nama kelas dari teks CSS. Escape Tailwind seperti `.sm\:x`
+     * atau `.w-\[10px\]` dilepas kembali agar sama dengan tulisan di Blade.
+     *
+     * @return array<string, true>
+     */
+    private function kelasDariCss(string $css): array
+    {
+        preg_match_all('/(?<![-\w])\.((?:\\.|[^\s,{:>}])+)/', $css, $cocok);
+
+        return array_fill_keys(array_map(fn (string $kelas) => str_replace('\\', '', $kelas), $cocok[1]), true);
+    }
+
+    /**
+     * Kumpulkan kelas dari atribut class dan dari $attributes->merge(['class'
+     * => ...]), termasuk cabang ternary seperti `{{ $ok ? 'bg-leaf-50' : '' }}`.
+     *
+     * @param  array<string, string>  $berkas
+     * @return array<string, string> kelas => berkas asal
+     */
+    private function kelasBlade(array $berkas): array
+    {
+        $kelas = [];
+
+        foreach ($berkas as $relatif => $isi) {
             // Awalan `:` dan `x-bind:` tidak dihitung: nilainya ekspresi Alpine.
             preg_match_all('/(?<![-\w:])class\s*=\s*(["\'])(.*?)\1/s', $isi, $cocok);
 
             foreach ($cocok[2] as $nilai) {
-                // Bagian statis: buang dulu seluruh ekspresi Blade.
-                $kandidat = preg_split('/\s+/', (string) preg_replace('/\{\{.*?\}\}|\{!!.*?!!\}/s', ' ', $nilai)) ?: [];
+                $this->kumpulkanKelas($nilai, $relatif, $kelas);
+            }
 
-                // Bagian dinamis: hanya cabang ternary, mis. {{ $x ? 'a' : 'b' }}.
-                preg_match_all("/(?:\?|:)\s*\(?\s*'([^']*)'/", $nilai, $cabang);
+            // Komponen menulis kelas lewat merge, jadi kelas itu tidak muncul
+            // sebagai atribut class biasa.
+            preg_match_all('/merge\(\s*\[[^\]]*?\'class\'\s*=>\s*(.+?)\]\s*\)/s', $isi, $gabung);
 
-                foreach ($cabang[1] as $satu) {
-                    $kandidat = array_merge($kandidat, preg_split('/\s+/', $satu) ?: []);
-                }
+            foreach ($gabung[1] as $ekspresi) {
+                preg_match_all('/([\'"])(.*?)\1/s', $ekspresi, $literal);
 
-                foreach ($kandidat as $token) {
-                    // Sisa tanda baca, nama variabel, dan operator bukan kelas.
-                    if ($token === '' || preg_match("/[{}\$?<>\"'=(),|&:]/", $token)) {
-                        continue;
-                    }
-
-                    $kelas[$token] ??= $relatif;
+                foreach ($literal[2] as $teks) {
+                    $this->kumpulkanKelas($teks, $relatif, $kelas);
                 }
             }
         }
@@ -135,14 +147,63 @@ class KelasCssBuildTest extends TestCase
         return $kelas;
     }
 
-    private function dikecualikan(string $kelas): bool
+    /**
+     * Pecah satu nilai class menjadi nama kelas. Bagian statis dibersihkan dari
+     * ekspresi Blade, sedangkan isi kutip di cabang ternary ikut diambil, mis.
+     * {{ $x ? 'pl-9' : '' }}.
+     *
+     * @param  array<string, string>  $kelas
+     */
+    private function kumpulkanKelas(string $nilai, string $relatif, array &$kelas): void
     {
-        foreach (self::DIKECUALIKAN as $pola) {
-            if (preg_match($pola, $kelas) === 1) {
-                return true;
+        $statis = (string) preg_replace('/\{\{.*?\}\}|\{!!.*?!!\}/s', ' ', $nilai);
+        preg_match_all("/[?:]\s*\(?\s*'([^']*)'/", $nilai, $cabang);
+        $kandidat = preg_split('/\s+/', $statis.' '.implode(' ', $cabang[1])) ?: [];
+
+        foreach ($kandidat as $token) {
+            // Sisa tanda baca, nama variabel, dan operator bukan kelas.
+            if ($token === '' || preg_match("/[{}\$?<>\"'=(),|&:]/", $token)) {
+                continue;
+            }
+
+            $kelas[$token] ??= $relatif;
+        }
+    }
+
+    /**
+     * Kelas yang ditulis langsung di Blade, bukan dari Tailwind: pemilih di blok
+     * <style> halaman (kop surat, kartu disposisi, kalibrasi, PDF) dan kelas yang
+     * hanya dipakai sebagai pemilih JavaScript. Namanya didaftar dari isi view,
+     * jadi kelas baru tetap diperiksa walau awalannya sama.
+     *
+     * @param  array<string, string>  $berkas
+     * @return array<string, true>
+     */
+    private function kelasInline(array $berkas): array
+    {
+        $kelas = [];
+
+        foreach ($berkas as $isi) {
+            preg_match_all('/<style\b[^>]*>(.*?)<\/style>/s', $isi, $gaya);
+
+            // Pemilih inline bisa menempel pada tag atau kelas lain, mis.
+            // `table.data` dan `.kartu-kertas.kartu-blanko`, jadi setiap `.nama`
+            // dihitung. Angka sesudah titik (`.5mm`) tidak ikut karena bukan huruf.
+            foreach ($gaya[1] as $css) {
+                preg_match_all('/\.([a-zA-Z_][\w-]*)/', $css, $nama);
+
+                foreach ($nama[1] as $satu) {
+                    $kelas[$satu] = true;
+                }
+            }
+
+            preg_match_all("/querySelector(?:All)?\(\s*'\.([\w-]+)'/", $isi, $pemilih);
+
+            foreach ($pemilih[1] as $nama) {
+                $kelas[$nama] = true;
             }
         }
 
-        return false;
+        return $kelas;
     }
 }

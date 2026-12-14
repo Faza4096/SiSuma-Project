@@ -226,54 +226,33 @@ class MatriksIzinRuteTest extends TestCase
 
     public function test_tamu_diarahkan_ke_halaman_masuk(): void
     {
-        foreach (self::RUTE as $nama => $harapan) {
-            $respons = $this->get($this->alamat($nama, null));
-            $kode = $this->kode($respons);
-
-            $this->assertSame(
-                $harapan[0],
-                $kode,
-                "Tamu membuka {$nama} mendapat status {$kode}, seharusnya {$harapan[0]}.",
-            );
-        }
+        $this->periksaSetiapRute(0, null, 'Tamu');
     }
 
     public function test_super_tu_ditolak_di_halaman_administrator(): void
     {
-        foreach (self::RUTE as $nama => $harapan) {
-            $respons = $this->actingAs($this->super)->get($this->alamat($nama, $this->super));
-            $kode = $this->kode($respons);
-
-            $this->assertSame(
-                $harapan[1],
-                $kode,
-                "Super TU membuka {$nama} mendapat status {$kode}, seharusnya {$harapan[1]}.",
-            );
-        }
+        $this->periksaSetiapRute(1, $this->super, 'Super TU');
     }
 
     public function test_administrator_membuka_semua_halaman_yang_diizinkan(): void
     {
-        foreach (self::RUTE as $nama => $harapan) {
-            $respons = $this->actingAs($this->admin)->get($this->alamat($nama, $this->admin));
-            $kode = $this->kode($respons);
-
-            $this->assertSame(
-                $harapan[2],
-                $kode,
-                "Administrator membuka {$nama} mendapat status {$kode}, seharusnya {$harapan[2]}.",
-            );
-        }
+        $this->periksaSetiapRute(2, $this->admin, 'Administrator');
     }
 
-        /** Kode status untuk respons biasa maupun respons yang dialirkan (PDF). */
-    private function kode(object $respons): int
+    /** Buka semua rute sebagai satu peran, lalu bandingkan status tiap rute. */
+    private function periksaSetiapRute(int $kolom, ?User $pengguna, string $sebutan): void
     {
-        if (method_exists($respons, 'status')) {
-            return $respons->status();
-        }
+        foreach (self::RUTE as $nama => $harapan) {
+            $permintaan = $pengguna === null ? $this : $this->actingAs($pengguna);
+            $respons = $permintaan->get($this->alamat($nama, $pengguna));
+            $kode = $respons->getStatusCode();
 
-        return $respons->getStatusCode();
+            $this->assertSame(
+                $harapan[$kolom],
+                $kode,
+                "{$sebutan} membuka {$nama} mendapat status {$kode}, seharusnya {$harapan[$kolom]}.",
+            );
+        }
     }
 
     /** Susun alamat rute beserta contoh data untuk tiap parameter. */
