@@ -46,7 +46,7 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="gov-table-w1100 divide-y divide-slate-100">
+                <table class="gov-table-w1040 divide-y divide-slate-100">
                     <thead class="bg-slate-50/70">
                         <tr>
                             <th class="gov-th w-[44px]">

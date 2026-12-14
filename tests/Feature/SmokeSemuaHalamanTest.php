@@ -110,7 +110,7 @@ class SmokeSemuaHalamanTest extends TestCase
 
         foreach ($rute as $nama) {
             $res = $this->actingAs($user)->get(route($nama));
-            $this->assertLessThan(500, $res->status(), "GET {$nama} gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$nama} gagal ({$res->status()}).");
         }
 
         // Halaman dengan parameter.
@@ -128,7 +128,7 @@ class SmokeSemuaHalamanTest extends TestCase
 
         foreach ($berparameter as $url) {
             $res = $this->actingAs($user)->get($url);
-            $this->assertLessThan(500, $res->status(), "GET {$url} gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$url} gagal ({$res->status()}).");
         }
 
         // Filter daftar dan ekspor.
@@ -143,7 +143,7 @@ class SmokeSemuaHalamanTest extends TestCase
 
         foreach ($kueri as $url) {
             $res = $this->actingAs($user)->get($url);
-            $this->assertLessThan(500, $res->status(), "GET {$url} gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$url} gagal ({$res->status()}).");
         }
 
         foreach ([route('register.ekspor'), route('arsip.ekspor'), route('laporan.ekspor')] as $url) {
@@ -153,13 +153,13 @@ class SmokeSemuaHalamanTest extends TestCase
         }
 
         $res = $this->actingAs($user)->get(route('laporan.pdf'));
-        $this->assertLessThan(500, $res->status(), 'GET laporan.pdf gagal ('.$res->status().').');
+        $this->assertSame(200, $res->status(), 'GET laporan.pdf gagal ('.$res->status().').');
 
         $res = $this->actingAs($user)->get(route('arsip.pdf'));
-        $this->assertLessThan(500, $res->status(), 'GET arsip.pdf gagal ('.$res->status().').');
+        $this->assertSame(200, $res->status(), 'GET arsip.pdf gagal ('.$res->status().').');
 
         $res = $this->actingAs($user)->get(route('retensi.berita-acara', $id('usulTetap')));
-        $this->assertLessThan(500, $res->status(), 'GET berita-acara gagal ('.$res->status().').');
+        $this->assertSame(200, $res->status(), 'GET berita-acara gagal ('.$res->status().').');
     }
 
     public function test_semua_halaman_super_tu(): void
@@ -187,18 +187,18 @@ class SmokeSemuaHalamanTest extends TestCase
             'pengaturan.edit',
         ] as $nama) {
             $res = $this->actingAs($admin)->get(route($nama));
-            $this->assertLessThan(500, $res->status(), "GET {$nama} gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$nama} gagal ({$res->status()}).");
         }
 
         foreach ([
-            route('unit-kerja.edit', $this->data['unit']->kode === 'UMPEG' ? $this->data['unit']->id : $this->data['unit']->id),
+            route('unit-kerja.edit', $this->data['unit']->id),
             route('klasifikasi.edit', $this->data['diterima']->klasifikasi_id),
             route('instansi.edit', $this->data['diterima']->instansi_id),
             route('pengguna.edit', $this->data['super']->id),
             route('retensi.berita-acara.pdf', $this->data['usulTetap']->id),
         ] as $url) {
             $res = $this->actingAs($admin)->get($url);
-            $this->assertLessThan(500, $res->status(), "GET {$url} gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$url} gagal ({$res->status()}).");
         }
     }
 
@@ -219,12 +219,12 @@ class SmokeSemuaHalamanTest extends TestCase
             'laporan.tindak-lanjut', 'notifikasi.index', 'retensi.index', 'profile.edit',
         ] as $nama) {
             $res = $this->actingAs($super)->get(route($nama));
-            $this->assertLessThan(500, $res->status(), "GET {$nama} tanpa data gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$nama} tanpa data gagal ({$res->status()}).");
         }
 
         foreach (['register.ekspor', 'arsip.ekspor', 'laporan.ekspor'] as $nama) {
             $res = $this->actingAs($super)->get(route($nama));
-            $this->assertLessThan(500, $res->status(), "GET {$nama} tanpa data gagal ({$res->status()}).");
+            $this->assertSame(200, $res->status(), "GET {$nama} tanpa data gagal ({$res->status()}).");
             $res->assertDownload();
         }
     }
