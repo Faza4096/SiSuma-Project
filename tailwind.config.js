@@ -4,7 +4,9 @@ import forms from '@tailwindcss/forms';
 /** @type {import('tailwindcss').Config} */
 export default {
     content: [
-        './storage/framework/views/*.php',
+        /* Hanya sumber aslinya. View hasil kompilasi (storage/framework/views)
+           berasal dari file yang sama, jadi memindainya dua kali hanya menambah
+           waktu dan memori build tanpa menambah kelas baru. */
         './resources/views/**/*.blade.php',
     ],
 
