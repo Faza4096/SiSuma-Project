@@ -47,6 +47,21 @@ class KelasCssBuildTest extends TestCase
             .implode("\n", $hilang));
     }
 
+    public function test_kelas_dari_merge_bertingkat_terbaca(): void
+    {
+        $berkas = [
+            'views/uji.blade.php' => <<<'BLADE'
+                <div {{ $attributes->merge(['class' => 'kelas-satu'], ['class' => 'kelas-dua ' . ($a ? 'kelas-tiga' : '')]) }}>
+                BLADE,
+        ];
+
+        $kelas = $this->kelasBlade($berkas);
+
+        $this->assertArrayHasKey('kelas-satu', $kelas);
+        $this->assertArrayHasKey('kelas-dua', $kelas);
+        $this->assertArrayHasKey('kelas-tiga', $kelas);
+    }
+
     /**
      * Berkas CSS entri dari manifest Vite, atau null bila belum dibangun.
      * Manifest yang menunjuk berkas hilang berarti build tidak lengkap: uji gagal
@@ -132,19 +147,65 @@ class KelasCssBuildTest extends TestCase
             }
 
             // Komponen menulis kelas lewat merge, jadi kelas itu tidak muncul
-            // sebagai atribut class biasa.
-            preg_match_all('/merge\(\s*\[[^\]]*?\'class\'\s*=>\s*(.+?)\]\s*\)/s', $isi, $gabung);
+            // sebagai atribut class biasa. Satu merge bisa memuat beberapa
+            // array class, mis. merge(['class' => 'a'], ['class' => 'b']).
+            foreach ($this->argumenMerge($isi) as $argumen) {
+                preg_match_all("/\[\s*'class'\s*=>\s*((?:[^\[\]'\"]|'[^']*'|\"[^\"]*\")+)\]/s", $argumen, $gabung);
 
-            foreach ($gabung[1] as $ekspresi) {
-                preg_match_all('/([\'"])(.*?)\1/s', $ekspresi, $literal);
+                foreach ($gabung[1] as $ekspresi) {
+                    preg_match_all('/([\'"])(.*?)\1/s', $ekspresi, $literal);
 
-                foreach ($literal[2] as $teks) {
-                    $this->kumpulkanKelas($teks, $relatif, $kelas);
+                    foreach ($literal[2] as $teks) {
+                        $this->kumpulkanKelas($teks, $relatif, $kelas);
+                    }
                 }
             }
         }
 
         return $kelas;
+    }
+
+    /**
+     * Ambil isi tanda kurung setiap pemanggilan merge(...). Penghitung
+     * kedalaman dan status kutip mencegah kurung bersarang seperti
+     * `($icon ? ' pl-9' : '')` atau koma antar-array memotong argumen.
+     *
+     * @return list<string>
+     */
+    private function argumenMerge(string $isi): array
+    {
+        $argumen = [];
+        $panjang = strlen($isi);
+        $posisi = 0;
+
+        while (($awal = strpos($isi, 'merge(', $posisi)) !== false) {
+            $i = $awal + 6;
+            $dalam = 1;
+            $kutip = null;
+
+            for (; $i < $panjang && $dalam > 0; $i++) {
+                $huruf = $isi[$i];
+
+                if ($kutip !== null) {
+                    if ($huruf === '\\') {
+                        $i++;
+                    } elseif ($huruf === $kutip) {
+                        $kutip = null;
+                    }
+                } elseif ($huruf === "'" || $huruf === '"') {
+                    $kutip = $huruf;
+                } elseif ($huruf === '(') {
+                    $dalam++;
+                } elseif ($huruf === ')') {
+                    $dalam--;
+                }
+            }
+
+            $argumen[] = substr($isi, $awal + 6, $i - 1 - ($awal + 6));
+            $posisi = $i;
+        }
+
+        return $argumen;
     }
 
     /**
