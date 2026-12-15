@@ -52,6 +52,7 @@ class KelasCssBuildTest extends TestCase
         $berkas = [
             'views/uji.blade.php' => <<<'BLADE'
                 <div {{ $attributes->merge(['class' => 'kelas-satu'], ['class' => 'kelas-dua ' . ($a ? 'kelas-tiga' : '')]) }}>
+                <div {{ $attributes->merge($bawaan, ['class' => 'kelas-empat']) }}>
                 BLADE,
         ];
 
@@ -60,6 +61,7 @@ class KelasCssBuildTest extends TestCase
         $this->assertArrayHasKey('kelas-satu', $kelas);
         $this->assertArrayHasKey('kelas-dua', $kelas);
         $this->assertArrayHasKey('kelas-tiga', $kelas);
+        $this->assertArrayHasKey('kelas-empat', $kelas);
     }
 
     /**
@@ -168,7 +170,7 @@ class KelasCssBuildTest extends TestCase
     /**
      * Ambil isi tanda kurung setiap pemanggilan merge(...). Penghitung
      * kedalaman dan status kutip mencegah kurung bersarang seperti
-     * `($icon ? ' pl-9' : '')` atau koma antar-array memotong argumen.
+     * `($icon ? ' pl-9' : '')` atau kurung di dalam string memotong argumen.
      *
      * @return list<string>
      */
