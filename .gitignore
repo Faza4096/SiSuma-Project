@@ -29,3 +29,6 @@ Thumbs.db
 /database/*.sqlite
 
 /storage/backups
+
+# Dump basis data lokal, bukan bagian dari kode
+/sisurat_unpeg.sql
