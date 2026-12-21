@@ -11,15 +11,17 @@
         $logo = $instansi->logoDataUri();
         $blanko = request()->boolean('blanko');
         $margin = $instansi->marginKartu($blanko);
+        $kertas = $instansi->ukuranKertas($blanko);
     @endphp
     <style>
-        /* Setengah folio: 16,5 cm × 21,5 cm. Mode blanko menggeser margin agar
-           isian pas di form instansi; area cetak tetap 145 × 195 mm. */
-        @page { size: 165mm 215mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
+        /* Setengah folio: kartu lengkap 165 × 215 mm; mode blanko memakai kertas
+           form instansi 163 × 215 mm dan menggeser margin agar isian pas di form;
+           area cetak tetap 145 × 195 mm. */
+        @page { size: {{ $kertas['lebar'] }}mm {{ $kertas['tinggi'] }}mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
 
         .kartu-kertas {
             box-sizing: border-box;
-            width: 165mm;
+            width: {{ $kertas['lebar'] }}mm;
             max-width: 100%;
             margin: 0 auto;
             padding: 10mm;
@@ -80,7 +82,7 @@
     </style>
 </head>
 <body class="min-h-screen bg-slate-100 py-6">
-<div class="toolbar-kartu mx-auto mb-4 flex w-full max-w-[165mm] flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
+<div class="toolbar-kartu mx-auto mb-4 flex w-full max-w-[{{ $kertas['lebar'] }}mm] flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
     <div class="min-w-0">
         <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
             {{ $blanko ? 'Isian Kartu Register · Blanko ½ Folio' : 'Kartu Register · ½ Folio' }}
@@ -113,7 +115,7 @@
 </div>
 
 @if ($blanko)
-    <p class="kartu-info mx-auto mb-3 w-full max-w-[165mm] text-xs leading-relaxed text-slate-600">
+    <p class="kartu-info mx-auto mb-3 w-full max-w-[{{ $kertas['lebar'] }}mm] text-xs leading-relaxed text-slate-600">
         Mode blanko: kop, label, kotak, dan garis tidak ikut tercetak. Masukkan kertas form
         register yang sudah tercetak di instansi ke printer; hanya isian di bawah ini yang tercetak,
         pada posisi yang sama dengan form. Geseran saat ini: X {{ $instansi->blankoGeserX() }} mm,

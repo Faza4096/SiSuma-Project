@@ -5,11 +5,13 @@
     <title>Kartu Register — {{ $instansi->nama }}</title>
     @php
         $margin = $instansi->marginKartu($blanko ?? false);
+        $kertas = $instansi->ukuranKertas($blanko ?? false);
     @endphp
     <style>
-        /* Setengah folio: 16,5 cm × 21,5 cm. Mode blanko menggeser margin agar
-           isian pas di form instansi; area cetak tetap 145 × 195 mm. */
-        @page { size: 165mm 215mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
+        /* Setengah folio: kartu lengkap 165 × 215 mm; mode blanko memakai kertas
+           form instansi 163 × 215 mm dan menggeser margin agar isian pas di form;
+           area cetak tetap 145 × 195 mm. */
+        @page { size: {{ $kertas['lebar'] }}mm {{ $kertas['tinggi'] }}mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
         body { margin: 0; font-family: "Times New Roman", Times, serif; color: #000; }
     </style>
 </head>

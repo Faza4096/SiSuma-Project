@@ -8,19 +8,20 @@
     @vite(['resources/css/app.css'])
     @php
         $margin = $instansi->marginKartu(true);
+        $kertas = $instansi->ukuranKertas(true);
         $geserX = $instansi->blankoGeserX();
         $geserY = $instansi->blankoGeserY();
         $jarakBaris = $instansi->blankoJarakBaris();
     @endphp
     <style>
-        /* Sama seperti mode blanko: kertas 165 × 215 mm, area isian 145 × 195 mm.
-           Penggaris memakai titik 0,0 = pojok kiri-atas area isian, jadi selisih
-           ke kotak isian pada form instansi terbaca langsung dalam mm. */
-        @page { size: 165mm 215mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
+        /* Sama seperti mode blanko: kertas form instansi 163 × 215 mm, area isian
+           145 × 195 mm. Penggaris memakai titik 0,0 = pojok kiri-atas area isian,
+           jadi selisih ke kotak isian pada form instansi terbaca langsung dalam mm. */
+        @page { size: {{ $kertas['lebar'] }}mm {{ $kertas['tinggi'] }}mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
 
         .kalibrasi-kertas {
             box-sizing: border-box;
-            width: 165mm;
+            width: {{ $kertas['lebar'] }}mm;
             height: 215mm;
             margin: 0 auto;
             padding: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm;
@@ -76,7 +77,7 @@
 </head>
 <body class="min-h-screen bg-slate-100 py-6">
 
-<div class="toolbar-kalibrasi mx-auto mb-4 w-full max-w-[165mm] border border-slate-200 bg-white px-4 py-3">
+<div class="toolbar-kalibrasi mx-auto mb-4 w-full max-w-[163mm] border border-slate-200 bg-white px-4 py-3">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
             <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Uji Kalibrasi Isian · Blanko ½ Folio</p>
@@ -97,7 +98,7 @@
         </div>
     </div>
     <p class="mt-3 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-600">
-        Cetak pada skala 100% (<em>Actual size</em>), form instansi 165 × 215 mm, area isian 145 × 195 mm.
+        Cetak pada skala 100% (<em>Actual size</em>), form instansi 163 × 215 mm, area isian 145 × 195 mm.
         Kotak putus-putus = posisi isian yang dipakai aplikasi sekarang; angka <strong>x</strong>/<strong>y</strong>
         = jarak dari pojok kiri-atas kertas dalam mm. Ukur selisih kotak ke garis form, lalu setel di
         <a href="{{ route('pengaturan.cetak.edit') }}" class="gov-link">Posisi Cetak</a>.

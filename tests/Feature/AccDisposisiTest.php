@@ -284,7 +284,10 @@ class AccDisposisiTest extends TestCase
             ->get(route('register.kalibrasi'))
             ->assertOk()
             ->assertSee('Uji Kalibrasi')
+            ->assertSee('163 × 215 mm')
             ->assertSee('145 × 195 mm')
+            ->assertSee('size: 163mm 215mm', false)
+            ->assertSee('width: 163mm', false)
             ->assertSee('X 2 mm · Y 3 mm');
     }
 

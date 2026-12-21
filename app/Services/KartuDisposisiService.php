@@ -21,6 +21,9 @@ class KartuDisposisiService
     /** Setengah folio 16,5 cm × 21,5 cm dalam poin (1 mm = 2,8346 pt). */
     public const LEBAR_PT = 467.72;
 
+    /** Lembar form instansi mode blanko 16,3 cm × 21,5 cm dalam poin. */
+    public const LEBAR_BLANKO_PT = 462.05;
+
     public const TINGGI_PT = 609.45;
 
     /** Buat/perbarui PDF kartu satu disposisi. */
@@ -99,7 +102,7 @@ class KartuDisposisiService
     private function pdf(Collection $items, bool $blanko = false)
     {
         return Pdf::loadHTML($this->html($items, $blanko))
-            ->setPaper([0, 0, self::LEBAR_PT, self::TINGGI_PT], 'portrait')
+            ->setPaper([0, 0, $blanko ? self::LEBAR_BLANKO_PT : self::LEBAR_PT, self::TINGGI_PT], 'portrait')
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'DejaVu Serif');
     }

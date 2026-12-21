@@ -26,15 +26,17 @@ class PengaturanCetakBlankoTest extends TestCase
         $m = $p->marginKartu(true);
 
         $this->assertEquals(12.5, $m['kiri'], 'Geseran positif harus menggeser isian ke kanan.');
-        $this->assertEquals(7.5, $m['kanan']);
+        $this->assertEquals(5.5, $m['kanan']);
         $this->assertEquals(8.5, $m['atas'], 'Geseran negatif harus menggeser isian ke atas.');
         $this->assertEquals(11.5, $m['bawah']);
 
-        // Area cetak tetap 145 × 195 mm berapa pun geserannya.
-        $this->assertEqualsWithDelta(145, 165 - $m['kiri'] - $m['kanan'], 0.01);
+        // Kertas form instansi 163 × 215 mm; area cetak tetap 145 × 195 mm.
+        $this->assertSame(['lebar' => 163.0, 'tinggi' => 215.0], $p->ukuranKertas(true));
+        $this->assertEqualsWithDelta(145, 163 - $m['kiri'] - $m['kanan'], 0.01);
         $this->assertEqualsWithDelta(195, 215 - $m['atas'] - $m['bawah'], 0.01);
 
-        // Kartu lengkap tidak terpengaruh geseran blanko.
+        // Kartu lengkap tetap 165 × 215 mm dan tidak terpengaruh geseran blanko.
+        $this->assertSame(['lebar' => 165.0, 'tinggi' => 215.0], $p->ukuranKertas(false));
         $this->assertEquals(
             ['atas' => 10.0, 'kanan' => 10.0, 'bawah' => 10.0, 'kiri' => 10.0],
             $p->marginKartu(false)

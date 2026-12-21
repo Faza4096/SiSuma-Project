@@ -34,7 +34,7 @@
                     <p class="gov-help">Positif menggeser isian ke bawah, negatif ke atas.</p>
                 </div>
                 <p class="gov-help sm:col-span-2">
-                    Kertas 165 × 215 mm (area cetak 145 × 195 mm). Cetak mode blanko pada skala 100% /
+                    Kertas 163 × 215 mm (area cetak 145 × 195 mm). Cetak mode blanko pada skala 100% /
                     <em>Actual size</em>, tumpuk dengan form asli di atas lampu, lalu isi selisihnya:
                     1 mm selisih = 1 satuan.
                 </p>

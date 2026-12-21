@@ -80,21 +80,36 @@ class PengaturanInstansi extends Model
     }
 
     /**
+     * Ukuran kertas kartu register (mm). Kartu lengkap memakai setengah folio
+     * 165 × 215 mm; mode blanko mengikuti lembar form instansi 163 × 215 mm.
+     */
+    public function ukuranKertas(bool $blanko = false): array
+    {
+        return [
+            'lebar' => $blanko ? 163.0 : 165.0,
+            'tinggi' => 215.0,
+        ];
+    }
+
+    /**
      * Margin halaman kartu register (mm): atas, kanan, bawah, kiri.
      *
-     * Kartu selalu dicetak pada kertas 165 × 215 mm dengan margin 10 mm, jadi
-     * area cetak 145 × 195 mm. Mode blanko menggeser margin kiri/atas dan
-     * mengimbanginya di kanan/bawah, sehingga total margin tetap 20 mm per sisi:
-     * area cetak tidak berubah dan tata letak isian tidak ikut melar.
+     * Area cetak selalu 145 × 195 mm: kartu lengkap 165 × 215 mm bermargin
+     * 10 mm di semua sisi; mode blanko 163 × 215 mm bermargin kiri 10 mm dan
+     * kanan 8 mm. Dengan begitu pojok kiri-atas area isian tetap 10 mm dari tepi
+     * kiri-atas kertas, jadi posisi isian sama dengan kartu lengkap; yang
+     * berkurang hanya 2 mm di tepi kanan. Mode blanko menggeser margin kiri/atas
+     * dan mengimbanginya di kanan/bawah, jadi area cetak tidak berubah.
      */
     public function marginKartu(bool $blanko = false): array
     {
         $x = $blanko ? $this->blankoGeserX() : 0.0;
         $y = $blanko ? $this->blankoGeserY() : 0.0;
+        $kanan = $blanko ? 8.0 : 10.0;
 
         return [
             'atas' => round(10 + $y, 2),
-            'kanan' => round(10 - $x, 2),
+            'kanan' => round($kanan - $x, 2),
             'bawah' => round(10 - $y, 2),
             'kiri' => round(10 + $x, 2),
         ];

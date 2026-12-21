@@ -23,6 +23,9 @@ class KartuDisposisiSetengahFolioTest extends TestCase
     /** Setengah folio dalam poin (165 × 215 mm). */
     private const LEBAR = 467.72;
 
+    /** Kertas form instansi mode blanko dalam poin (163 × 215 mm). */
+    private const LEBAR_BLANKO = 462.05;
+
     private const TINGGI = 609.45;
 
     public function test_kartu_dengan_banyak_unit_tujuan_tetap_satu_halaman_setengah_folio(): void
@@ -127,7 +130,7 @@ class KartuDisposisiSetengahFolioTest extends TestCase
         $this->assertSame(1, $this->jumlahHalaman($isian), 'Isian blanko meluber ke halaman kedua.');
 
         [$lebar, $tinggi] = $this->ukuranHalaman($isian);
-        $this->assertEqualsWithDelta(self::LEBAR, $lebar, 1, 'Lebar halaman bukan setengah folio (16,5 cm).');
+        $this->assertEqualsWithDelta(self::LEBAR_BLANKO, $lebar, 1, 'Lebar halaman isian bukan ukuran form instansi (16,3 cm).');
         $this->assertEqualsWithDelta(self::TINGGI, $tinggi, 1, 'Tinggi halaman bukan setengah folio (21,5 cm).');
 
         $teks = $this->teksPdf($isian);
@@ -190,7 +193,7 @@ class KartuDisposisiSetengahFolioTest extends TestCase
 
         $this->assertSame(1, $this->jumlahHalaman($geser));
         [$lebar, $tinggi] = $this->ukuranHalaman($geser);
-        $this->assertEqualsWithDelta(self::LEBAR, $lebar, 1, 'Ukuran kertas berubah karena geseran.');
+        $this->assertEqualsWithDelta(self::LEBAR_BLANKO, $lebar, 1, 'Ukuran kertas berubah karena geseran.');
         $this->assertEqualsWithDelta(self::TINGGI, $tinggi, 1, 'Ukuran kertas berubah karena geseran.');
 
         $awal = $this->posisiTeks($tanpa);
