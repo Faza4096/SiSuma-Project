@@ -13,16 +13,23 @@ class PengaturanInstansi extends Model
 {
     protected $table = 'pengaturan_instansi';
 
+    /** Kunci isian yang boleh punya geseran sendiri (sama dengan data-isian di view). */
+    public const KUNCI_ISIAN = [
+        'index', 'tanggal', 'dari', 'perihal', 'tgl_surat', 'no_surat', 'instruksi', 'diteruskan',
+    ];
+
     protected $fillable = [
         'nama', 'unit', 'alamat', 'telepon', 'email', 'website', 'logo_path',
         'pejabat_nama', 'pejabat_jabatan', 'blanko_geser_x', 'blanko_geser_y',
-        'blanko_jarak_baris',
+        'blanko_jarak_baris', 'blanko_ukuran_teks', 'blanko_posisi_isian',
     ];
 
     protected $casts = [
         'blanko_geser_x' => 'float',
         'blanko_geser_y' => 'float',
         'blanko_jarak_baris' => 'float',
+        'blanko_ukuran_teks' => 'float',
+        'blanko_posisi_isian' => 'array',
     ];
 
     /** Selalu ada satu baris pengaturan. */
@@ -77,6 +84,58 @@ class PengaturanInstansi extends Model
     public function blankoLineHeight(): float
     {
         return round($this->blankoJarakBaris() - 0.6, 2);
+    }
+
+    /**
+     * Ukuran teks isian mode blanko (pt), dibatasi 7–16 pt. Default 10 pt sama
+     * dengan kartu lengkap.
+     */
+    public function blankoUkuranTeks(): float
+    {
+        $ukuran = (float) $this->blanko_ukuran_teks;
+
+        if ($ukuran <= 0) {
+            $ukuran = 10.0;
+        }
+
+        return round(min(16.0, max(7.0, $ukuran)), 2);
+    }
+
+    /**
+     * Rapikan peta geseran per isian: hanya kunci yang dikenal, nilai
+     * dibulatkan dan dibatasi ±40 mm, nilai nol dibuang.
+     *
+     * @param  array<mixed>  $data
+     * @return array<string, array{x: float, y: float}>
+     */
+    public static function rapikanPosisiIsian(array $data): array
+    {
+        $hasil = [];
+
+        foreach ($data as $kunci => $posisi) {
+            if (! is_string($kunci) || ! is_array($posisi) || ! in_array($kunci, self::KUNCI_ISIAN, true)) {
+                continue;
+            }
+
+            $x = round(min(40.0, max(-40.0, (float) ($posisi['x'] ?? 0))), 2);
+            $y = round(min(40.0, max(-40.0, (float) ($posisi['y'] ?? 0))), 2);
+
+            if ($x == 0.0 && $y == 0.0) {
+                continue;
+            }
+
+            $hasil[$kunci] = ['x' => $x, 'y' => $y];
+        }
+
+        return $hasil;
+    }
+
+    /** Geseran bebas per isian mode blanko (mm): [kunci => ['x' => float, 'y' => float]]. */
+    public function blankoPosisiIsian(): array
+    {
+        $data = $this->blanko_posisi_isian;
+
+        return is_array($data) ? self::rapikanPosisiIsian($data) : [];
     }
 
     /**

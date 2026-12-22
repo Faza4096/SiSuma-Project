@@ -117,6 +117,84 @@ class PengaturanPosisiCetakTest extends TestCase
         $this->assertFileExists(public_path('js/kalibrasi.js'));
     }
 
+    public function test_halaman_uji_punya_pembanding_dan_kontrol_pratinjau(): void
+    {
+        $staf = User::factory()->super()->create();
+        $this->siapkanDisposisi($staf);
+
+        $this->actingAs($staf)->get(route('register.kalibrasi'))
+            ->assertOk()
+            ->assertSee('data-kalibrasi-pembanding', false)
+            ->assertSee('data-kalibrasi-berkas', false)
+            ->assertSee('data-kalibrasi-opasitas', false)
+            ->assertSee('data-kalibrasi-putar', false)
+            ->assertSee('data-kalibrasi-foto-x', false)
+            ->assertSee('data-kalibrasi-foto-y', false)
+            ->assertSee('data-kalibrasi-skala', false)
+            ->assertSee('data-kalibrasi-reset-foto', false)
+            ->assertSee('data-kalibrasi-pembanding-gambar', false)
+            ->assertSee('data-kalibrasi-x', false)
+            ->assertSee('data-kalibrasi-y', false)
+            ->assertSee('data-kalibrasi-baris', false)
+            ->assertSee('data-kalibrasi-ukuran', false)
+            ->assertSee('data-kalibrasi-posisi', false)
+            ->assertSee('data-kalibrasi-reset', false)
+            ->assertSee('data-kalibrasi-tanda', false)
+            ->assertSee('name="blanko_geser_x"', false)
+            ->assertSee('name="blanko_jarak_baris"', false)
+            ->assertSee('name="blanko_ukuran_teks"', false)
+            ->assertSee('name="blanko_posisi_isian"', false)
+            ->assertSee(route('pengaturan.cetak.update'), false);
+    }
+
+    public function test_ukuran_teks_dan_geseran_bebas_per_isian_disimpan_dan_dipakai_mode_blanko(): void
+    {
+        $staf = User::factory()->super()->create();
+
+        $this->actingAs($staf)->put(route('pengaturan.cetak.update'), [
+            'blanko_geser_x' => 0,
+            'blanko_geser_y' => 0,
+            'blanko_jarak_baris' => 7,
+            'blanko_ukuran_teks' => 12.5,
+            'blanko_posisi_isian' => json_encode([
+                'dari' => ['x' => 2.5, 'y' => -1.5],
+                'no_surat' => ['x' => 0, 'y' => 3],
+                'tidak_dikenal' => ['x' => 9, 'y' => 9],
+            ]),
+        ])->assertRedirect();
+
+        $p = PengaturanInstansi::current()->fresh();
+
+        $this->assertEquals(12.5, $p->blankoUkuranTeks());
+        $this->assertSame([
+            'dari' => ['x' => 2.5, 'y' => -1.5],
+            'no_surat' => ['x' => 0.0, 'y' => 3.0],
+        ], $p->blankoPosisiIsian());
+
+        $disposisi = $this->siapkanDisposisi($staf);
+
+        $this->actingAs($staf)
+            ->get(route('register.kartu', ['disposisi' => $disposisi, 'blanko' => 1]))
+            ->assertOk()
+            ->assertSee('font-size: 12.50pt', false)
+            ->assertSee('position:relative;left:2.50mm;top:-1.50mm;', false);
+
+        // Kartu lengkap tidak ikut berubah.
+        $this->actingAs($staf)
+            ->get(route('register.kartu', $disposisi))
+            ->assertOk()
+            ->assertDontSee('font-size: 12.50pt', false)
+            ->assertDontSee('position:relative;left:2.50mm', false);
+
+        // Nilai ukuran teks di luar batas ditolak.
+        $this->actingAs($staf)->put(route('pengaturan.cetak.update'), [
+            'blanko_jarak_baris' => 7,
+            'blanko_geser_x' => 0,
+            'blanko_geser_y' => 0,
+            'blanko_ukuran_teks' => 30,
+        ])->assertSessionHasErrors('blanko_ukuran_teks');
+    }
+
     public function test_halaman_uji_tetap_terbuka_tanpa_kartu_register(): void
     {
         $this->assertSame(0, Disposisi::query()->count());

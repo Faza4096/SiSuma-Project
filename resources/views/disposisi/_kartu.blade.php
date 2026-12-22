@@ -4,6 +4,16 @@
     // Mode blanko mengikuti jarak baris form instansi; kartu lengkap tetap 7 mm.
     $jarakBaris = $blanko ? $instansi->blankoJarakBaris() : 7.0;
     $garisBaris = number_format($jarakBaris - 0.6, 2, '.', '');
+    $ukuranTeks = $blanko ? $instansi->blankoUkuranTeks() : 10.0;
+    // Geseran bebas per isian (mm) hanya untuk mode blanko.
+    $posisiIsian = $blanko ? $instansi->blankoPosisiIsian() : [];
+    $gayaIsian = function (string $kunci) use ($posisiIsian): string {
+        $p = $posisiIsian[$kunci] ?? null;
+
+        return $p
+            ? 'position:relative;left:' . number_format($p['x'], 2, '.', '') . 'mm;top:' . number_format($p['y'], 2, '.', '') . 'mm;'
+            : '';
+    };
 @endphp
 
 <style>
@@ -97,6 +107,12 @@
          * baris = line-height + padding 0,3 mm atas-bawah (default 7 mm -> 6,4 mm).
          */
         .kd-overlay .kd-data td.kd-val-col { line-height: {{ $garisBaris }}mm; }
+
+        /* Ukuran teks isian bisa dibesarkan agar pas dengan garis form instansi. */
+        .kd-overlay .kd-val,
+        .kd-overlay .kd-data td.kd-val-col,
+        .kd-overlay .kd-instruksi,
+        .kd-overlay .kd-unit { font-size: {{ number_format($ukuranTeks, 2, '.', '') }}pt; }
     @endif
 
     /* Warna garis dibuat transparan agar tebal garisnya tetap dan tata letak tidak bergeser. */
@@ -133,14 +149,14 @@
                     <tr>
                         <td class="kd-lbl">INDEX</td>
                         <td class="kd-titik-dua">:</td>
-                        <td class="kd-val" data-ukur="INDEX">{{ $d->indeks }}</td>
+                        <td class="kd-val" data-ukur="INDEX" data-isian="index" @if ($g = $gayaIsian('index')) style="{{ $g }}" @endif>{{ $d->indeks }}</td>
                     </tr>
                 </table>
                 <div class="kd-garis-kosong"></div>
             </td>
             <td>
                 <div class="kd-lbl">TANGGAL PENYELESAIAN</div>
-                <div class="kd-val kd-tanggal" data-ukur="Tanggal Penyelesaian">{{ $d->tgl_penyelesaian?->translatedFormat('d F Y') }}</div>
+                <div class="kd-val kd-tanggal" data-ukur="Tanggal Penyelesaian" data-isian="tanggal" @if ($g = $gayaIsian('tanggal')) style="{{ $g }}" @endif>{{ $d->tgl_penyelesaian?->translatedFormat('d F Y') }}</div>
             </td>
         </tr>
     </table>
@@ -149,12 +165,12 @@
         <tr>
             <td class="kd-lbl-col">Dari</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col" data-ukur="Dari">{{ $d->asal() }}</td>
+            <td class="kd-val-col" data-ukur="Dari" data-isian="dari" @if ($g = $gayaIsian('dari')) style="{{ $g }}" @endif>{{ $d->asal() }}</td>
         </tr>
         <tr>
             <td class="kd-lbl-col">Perihal</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col" data-ukur="Perihal">{{ $d->perihal() }}</td>
+            <td class="kd-val-col" data-ukur="Perihal" data-isian="perihal" @if ($g = $gayaIsian('perihal')) style="{{ $g }}" @endif>{{ $d->perihal() }}</td>
         </tr>
         <tr>
             <td class="kd-lbl-col"></td>
@@ -164,12 +180,12 @@
         <tr>
             <td class="kd-lbl-col">Tgl. Surat</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col" data-ukur="Tgl. Surat">{{ $d->tanggalSurat()?->translatedFormat('d F Y') }}</td>
+            <td class="kd-val-col" data-ukur="Tgl. Surat" data-isian="tgl_surat" @if ($g = $gayaIsian('tgl_surat')) style="{{ $g }}" @endif>{{ $d->tanggalSurat()?->translatedFormat('d F Y') }}</td>
         </tr>
         <tr>
             <td class="kd-lbl-col">No. Surat</td>
             <td class="kd-titik-col">:</td>
-            <td class="kd-val-col" data-ukur="No. Surat">{{ $d->nomorSuratAsli() }}</td>
+            <td class="kd-val-col" data-ukur="No. Surat" data-isian="no_surat" @if ($g = $gayaIsian('no_surat')) style="{{ $g }}" @endif>{{ $d->nomorSuratAsli() }}</td>
         </tr>
     </table>
 
@@ -179,11 +195,11 @@
         <tr>
             <td class="kd-kiri">
                 <div class="kd-lbl">INSTRUKSI / INFORMASI *)</div>
-                <div class="kd-instruksi" data-ukur="Instruksi">{{ $d->instruksi }}</div>
+                <div class="kd-instruksi" data-ukur="Instruksi" data-isian="instruksi" @if ($g = $gayaIsian('instruksi')) style="{{ $g }}" @endif>{{ $d->instruksi }}</div>
             </td>
             <td class="kd-kanan">
                 <div class="kd-lbl">DITERUSKAN KEPADA:</div>
-                <table class="kd-tujuan" data-ukur="Diteruskan kepada">
+                <table class="kd-tujuan" data-ukur="Diteruskan kepada" data-isian="diteruskan" @if ($g = $gayaIsian('diteruskan')) style="{{ $g }}" @endif>
                     @forelse ($d->tujuan as $t)
                         <tr>
                             <td class="kd-kotak-cell"><span class="kd-kotak"></span></td>

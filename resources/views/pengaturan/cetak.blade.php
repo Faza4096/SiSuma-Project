@@ -15,7 +15,13 @@
             </div>
 
             <div class="grid gap-4 px-5 py-4 sm:grid-cols-2">
-                <div class="sm:col-span-2">
+                <div>
+                    <label class="gov-label" for="blanko_ukuran_teks">Ukuran teks isian (pt)</label>
+                    <input id="blanko_ukuran_teks" type="number" step="0.5" min="7" max="16" name="blanko_ukuran_teks"
+                           value="{{ old('blanko_ukuran_teks', $p->blankoUkuranTeks()) }}" class="gov-input">
+                    <p class="gov-help">Default 10 pt; besarkan bila tulisan isian kurang pas dengan garis form.</p>
+                </div>
+                <div>
                     <label class="gov-label" for="blanko_jarak_baris">Jarak antar baris isian (mm)</label>
                     <input id="blanko_jarak_baris" type="number" step="0.1" min="4" max="20" name="blanko_jarak_baris"
                            value="{{ old('blanko_jarak_baris', $p->blankoJarakBaris()) }}" class="gov-input">
@@ -36,7 +42,8 @@
                 <p class="gov-help sm:col-span-2">
                     Kertas 163 × 215 mm (area cetak 145 × 195 mm). Cetak mode blanko pada skala 100% /
                     <em>Actual size</em>, tumpuk dengan form asli di atas lampu, lalu isi selisihnya:
-                    1 mm selisih = 1 satuan.
+                    1 mm selisih = 1 satuan. Geseran bebas per isian diatur dengan menyeret teks di
+                    halaman uji.
                 </p>
             </div>
 

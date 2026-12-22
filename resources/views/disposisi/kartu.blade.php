@@ -17,7 +17,9 @@
         /* Setengah folio: kartu lengkap 165 × 215 mm; mode blanko memakai kertas
            form instansi 163 × 215 mm dan menggeser margin agar isian pas di form;
            area cetak tetap 145 × 195 mm. */
-        @page { size: {{ $kertas['lebar'] }}mm {{ $kertas['tinggi'] }}mm; margin: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm; }
+        /* Margin @page selalu 0: posisi isian diatur padding pembungkus, jadi
+           tidak bergantung pada pilihan margin di dialog cetak peramban. */
+        @page { size: {{ $kertas['lebar'] }}mm {{ $kertas['tinggi'] }}mm; margin: 0; }
 
         .kartu-kertas {
             box-sizing: border-box;
@@ -73,16 +75,22 @@
                isian terdorong ke bawah dan bagian bawah kartu terpotong. */
             .toolbar-kartu, .kartu-info { display: none !important; }
 
-            /* Mode blanko memakai padding margin cetak untuk pratinjau di layar. Saat
-               mencetak, padding itu harus nol: margin sudah diatur @page. Tanpa ini
-               isian bergeser ~10 mm dan melewati area cetak sehingga terpotong. */
+            /* Pembungkus tetap seukuran kertas dan padding-nya sama dengan margin
+               cetak, sehingga posisi isian di kertas sama dengan pratinjau layar,
+               termasuk saat dialog cetak memakai margin sendiri. */
             .kartu-kertas,
-            .kartu-kertas.kartu-blanko { width: auto; max-width: none; margin: 0; padding: 0; border: 0; }
+            .kartu-kertas.kartu-blanko {
+                width: {{ $kertas['lebar'] }}mm;
+                max-width: none;
+                margin: 0;
+                padding: {{ $margin['atas'] }}mm {{ $margin['kanan'] }}mm {{ $margin['bawah'] }}mm {{ $margin['kiri'] }}mm;
+                border: 0;
+            }
         }
     </style>
 </head>
 <body class="min-h-screen bg-slate-100 py-6">
-<div class="toolbar-kartu mx-auto mb-4 flex w-full max-w-[{{ $kertas['lebar'] }}mm] flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3">
+<div class="toolbar-kartu mx-auto mb-4 flex w-full flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3" style="max-width: {{ $kertas['lebar'] }}mm">
     <div class="min-w-0">
         <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
             {{ $blanko ? 'Isian Kartu Register · Blanko ½ Folio' : 'Kartu Register · ½ Folio' }}
@@ -115,7 +123,7 @@
 </div>
 
 @if ($blanko)
-    <p class="kartu-info mx-auto mb-3 w-full max-w-[{{ $kertas['lebar'] }}mm] text-xs leading-relaxed text-slate-600">
+    <p class="kartu-info mx-auto mb-3 w-full text-xs leading-relaxed text-slate-600" style="max-width: {{ $kertas['lebar'] }}mm">
         Mode blanko: kop, label, kotak, dan garis tidak ikut tercetak. Masukkan kertas form
         register yang sudah tercetak di instansi ke printer; hanya isian di bawah ini yang tercetak,
         pada posisi yang sama dengan form. Geseran saat ini: X {{ $instansi->blankoGeserX() }} mm,
